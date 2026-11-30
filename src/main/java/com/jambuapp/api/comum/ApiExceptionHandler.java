@@ -63,10 +63,23 @@ public class ApiExceptionHandler {
             if (status != null && status.is4xxClientError())
                 return problema(status, "requisicao_invalida", "Requisição não suportada.");
         }
-        // Método + rota mapeada (padrão, sem ids nem query string): nada de PII. O stack fica só no log.
+        // Método + rota mapeada (padrão, sem ids nem query string). O Throwable NÃO vai ao logger: a mensagem
+        // dele (e das causas) pode trazer dados do usuário, ex.: "Key (email)=(...) already exists" do PostgreSQL.
         Object rota = req.getAttribute(org.springframework.web.servlet.HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
-        log.error("Erro inesperado em {} {}", req.getMethod(), rota != null ? rota : "(rota não mapeada)", ex);
+        log.error("Erro inesperado em {} {}{}", req.getMethod(), rota != null ? rota : "(rota não mapeada)", rastroSemMensagens(ex));
         return problema(HttpStatus.INTERNAL_SERVER_ERROR, "erro_interno", "Erro inesperado. Tente novamente.");
+    }
+    private static final int MAX_CAUSAS = 10;
+    /** Só classes da cadeia de causas e as frames do próprio código; nunca getMessage()/toString(). */
+    static String rastroSemMensagens(Throwable ex) {
+        var texto = new StringBuilder();
+        var vistas = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<Throwable, Boolean>());
+        for (Throwable t = ex; t != null && vistas.add(t) && vistas.size() <= MAX_CAUSAS; t = t.getCause()) {
+            texto.append(t == ex ? "\n" : "\nCausado por: ").append(t.getClass().getName());
+            for (StackTraceElement frame : t.getStackTrace())
+                if (frame.getClassName().startsWith("com.jambuapp.")) texto.append("\n\tat ").append(frame);
+        }
+        return texto.toString();
     }
     public static ProblemDetail problema(HttpStatus status, String codigo, String mensagem) {
         var erro = ProblemDetail.forStatusAndDetail(status, mensagem);
