@@ -28,8 +28,10 @@ forneça pelo gerenciador de segredos; não versione nem use a chave pública do
 A API falha na inicialização se a chave estiver ausente ou tiver formato inválido.
 
 `JAMBU_AUTH_ORIGEM_WEB` habilita as rotas de navegador e deve ser a origem exata,
-como `https://jambu.example`, sem caminho ou barra final. Use proxy para servir web e
-API sob a mesma origem; CORS entre sites diferentes não está habilitado. Cookies
+como `https://jambu.example`, sem caminho ou barra final. Essa origem entra
+automaticamente na allowlist de CORS (`JAMBU_CORS_ORIGENS`). Como os cookies são
+`SameSite=Strict`, web e API precisam estar no mesmo *site* (ex.: `app.jambu.com` e
+`api.jambu.com`); ver [deploy-nuvem.md](deploy-nuvem.md). Cookies
 usam Secure por padrão. Somente desenvolvimento em localhost/127.0.0.1 pode usar
 origem HTTP com `JAMBU_AUTH_COOKIE_SEGURO=false`. TLS deve proteger toda implantação
 acessível por rede. Não confie em cabeçalhos de proxy de origens arbitrárias.

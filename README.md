@@ -120,7 +120,11 @@ globais nem interfaces de service sem necessidade. `Dish` é persistido pelo agr
 | --- | --- |
 | `JAMBU_DB_URL` | `jdbc:postgresql://localhost:5432/jambu` |
 | `JAMBU_DB_USER`, `JAMBU_DB_PASSWORD` | Obrigatórias; sem credenciais no código |
-| `JAMBU_BIND_ADDRESS` | `127.0.0.1` |
+| `JAMBU_BIND_ADDRESS` | `127.0.0.1` (perfil `prod`: `0.0.0.0`) |
+| `PORT` | `8080`; informada pela plataforma de nuvem |
+| `JAMBU_FORWARD_HEADERS` | `none` (perfil `prod`: `native`); IP real do cliente atrás do proxy. Ver [docs/deploy-nuvem.md](docs/deploy-nuvem.md) |
+| `JAMBU_CORS_ORIGENS` | Vazia; origens de navegador permitidas, exatas e HTTPS, separadas por vírgula. `JAMBU_AUTH_ORIGEM_WEB` entra automaticamente |
+| `JAMBU_LIMITE_LOGIN_CONTA` | 10 tentativas de login por e-mail/username a cada 15 minutos |
 | `JAMBU_LIMITE_DISHES` | 20; máximo técnico configurável de 100 |
 | `JAMBU_LIMITE_REVIEW` | 2.000; máximo técnico configurável de 10.000 |
 | `JAMBU_URL_COMPARTILHAMENTO` | `http://localhost:8080/api/meals/` |
