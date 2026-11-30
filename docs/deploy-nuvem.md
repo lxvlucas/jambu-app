@@ -61,6 +61,22 @@ proxy interno (`server.tomcat.remoteip.internal-proxies`; padrão: faixas privad
   diferentes (ex.: `*.vercel.app` e `*.onrender.com`) o navegador não envia o cookie e o login
   web não funciona.
 
+## Riscos conhecidos
+
+- **Bloqueio de login por terceiros.** O limite por conta (`jambu.limite-login-conta`,
+  padrão 10 tentativas a cada 15 minutos, `JAMBU_LIMITE_LOGIN_CONTA`) conta **todas** as
+  tentativas, inclusive as bem-sucedidas, vindas de qualquer IP. Quem souber o e-mail ou o
+  username de alguém pode travar o login dessa pessoa por até 15 minutos. Mitigações futuras:
+  contar só as falhas ou combinar a chave da conta com o limite por IP.
+- **IP do cliente atrás do proxy não verificado.** Antes de abrir ao público, confira em
+  staging, com o log de acesso, que o IP registrado é o do cliente e não o do proxy. Faça
+  o teste de duas redes diferentes (Wi-Fi e dados móveis): os IPs registrados devem ser
+  diferentes entre si e diferentes do endereço do proxy. Se aparecer sempre o mesmo IP, a
+  plataforma conecta a partir de uma faixa fora de `server.tomcat.remoteip.internal-proxies`;
+  defina `SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES` (expressão regular de IPs) com a faixa
+  documentada pela plataforma e repita o teste. Sem isso, todos os clientes dividem o IP do
+  proxy e o limite por IP vira um bloqueio coletivo.
+
 ## Saúde
 
 `GET /actuator/health` é público e não mostra detalhes. Render: configure como *Health Check
