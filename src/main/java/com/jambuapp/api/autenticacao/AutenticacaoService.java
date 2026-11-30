@@ -10,6 +10,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.json.JsonMapper;
+import com.jambuapp.api.seguranca.LimiteAutenticacao;
 import com.jambuapp.api.seguranca.UsuarioAutenticado;
 import com.jambuapp.api.usuario.*;
 import org.springframework.http.HttpStatus;
@@ -30,20 +31,21 @@ public class AutenticacaoService {
     private final TransactionTemplate transacoes;
     private final EntityManager em;
     private final JsonMapper json;
+    private final LimiteAutenticacao limite;
     private static final Logger log = LoggerFactory.getLogger(AutenticacaoService.class);
     private final SecureRandom random = new SecureRandom();
     private final String hashSimulado;
     public AutenticacaoService(UsuarioRepository usuarios, SessaoRepository sessoes,
             PasswordEncoder encoder, Clock clock, AuthProperties config,
             TokenAcessoRepository acessos, TokenRenovacaoRepository refreshes, ProtecaoRepeticao protecao,
-            TransactionTemplate transacoes, EntityManager em, JsonMapper json) {
+            TransactionTemplate transacoes, EntityManager em, JsonMapper json, LimiteAutenticacao limite) {
         this.usuarios = usuarios;
         this.sessoes = sessoes;
         this.encoder = encoder;
         this.clock = clock;
         this.config = config;
         this.acessos = acessos; this.refreshes = refreshes; this.protecao = protecao;
-        this.transacoes = transacoes; this.em = em; this.json = json;
+        this.transacoes = transacoes; this.em = em; this.json = json; this.limite = limite;
         this.hashSimulado = encoder.encode(UUID.randomUUID().toString());
     }
     @Transactional
@@ -62,6 +64,10 @@ public class AutenticacaoService {
     }
     private SessaoResponse criarLogin(LoginRequest request, String canal, String descricao) {
         String identificador = Usuario.normalizar(request.identificador());
+        // Antes de qualquer busca: a resposta 429 é igual para conta existente ou não (sem enumeração).
+        if (!limite.permitirConta(identificador))
+            throw RegraNegocioException.limite("limite_autenticacao", "Muitas tentativas. Aguarde alguns minutos.",
+                    limite.segundosParaNovaJanelaConta());
         var usuario = identificador.contains("@") ? usuarios.findByEmail(identificador) : usuarios.findByUsername(identificador);
         boolean senhaCorreta = encoder.matches(request.senha(), usuario.map(Usuario::getSenhaHash).orElse(hashSimulado));
         if (usuario.isEmpty() || !senhaCorreta)

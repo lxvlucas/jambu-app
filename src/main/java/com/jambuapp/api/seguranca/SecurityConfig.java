@@ -10,7 +10,6 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.csrf.*;
 import com.jambuapp.api.autenticacao.AuthProperties;
-import java.time.Clock;
 
 @Configuration
 public class SecurityConfig {
@@ -21,7 +20,7 @@ public class SecurityConfig {
     }
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, AutenticacaoService service, LimiteAutenticacao limite,
-            AuthProperties config, Clock clock) throws Exception {
+            AuthProperties config) throws Exception {
         var csrf = new CookieCsrfTokenRepository();
         csrf.setCookieCustomizer(c -> c.secure(config.cookieSeguro()).httpOnly(true).sameSite("Strict").path("/api/auth/web"));
         return http
@@ -39,7 +38,7 @@ public class SecurityConfig {
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint((req, res, ex) -> FiltroSessaoBearer.erro(res, 401, "autenticacao_necessaria", "Entre para continuar."))
                         .accessDeniedHandler((req, res, ex) -> FiltroSessaoBearer.erro(res, 403, "acesso_negado", "Operação não permitida.")))
-                .addFilterBefore(new FiltroProtecaoAuth(config, limite, clock), CsrfFilter.class)
+                .addFilterBefore(new FiltroProtecaoAuth(config, limite), CsrfFilter.class)
                 .addFilterBefore(new FiltroSessaoBearer(service), UsernamePasswordAuthenticationFilter.class)
                 .build();
     }
