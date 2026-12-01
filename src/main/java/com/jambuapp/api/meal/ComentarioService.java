@@ -94,6 +94,4 @@ public class ComentarioService {
             select c.id, u.id, u.username, c.texto, c.criado_em, u.nome from comentarios c join usuarios u on u.id = c.autor_id
             """;
     private record Gravado(UUID id, String hash) {}
-    public record ComentarioRequest(@NotBlank @Size(max = 1000) String texto) {}
-    public record ComentarioResponse(UUID id, UsuarioResumoResponse autor, String texto, java.time.Instant criadoEm) {}
 }

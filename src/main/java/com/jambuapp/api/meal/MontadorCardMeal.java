@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
  */
 @Component
 class MontadorCardMeal {
-    private static final CurtidaService.ResumoCurtidas SEM_CURTIDAS = new CurtidaService.ResumoCurtidas(0, false);
+    private static final ResumoCurtidas SEM_CURTIDAS = new ResumoCurtidas(0, false);
     private final FotoTransacionalService fotos;
     private final CurtidaService curtidas;
     private final ComentarioService comentarios;

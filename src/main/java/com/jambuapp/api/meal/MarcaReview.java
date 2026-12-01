@@ -22,29 +22,15 @@ public final class MarcaReview {
 
     static final int TAMANHO_MAXIMO_LINK = 2048;
 
-    public enum Tipo {
-        @JsonProperty("bold") BOLD,
-        @JsonProperty("italic") ITALIC,
-        @JsonProperty("link") LINK,
-        @JsonProperty("dish") DISH
-    }
-
-    /** Pedido: start/end validados no servidor (não por anotação) para a mensagem dizer o motivo. */
-    public record Pedido(@NotNull Tipo type, @NotNull Integer start, @NotNull Integer end, String url, Integer dishIndex) {}
-
-    /** Resposta: url só no link, dishId só na marca de prato. */
-    @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record Resposta(Tipo type, int start, int end, String url, UUID dishId) {}
-
     /** Forma guardada em meals.review_marcas. */
-    record Gravada(Tipo type, int start, int end, String url, Integer dishIndex) {
-        Resposta resposta(List<Dish> dishes) {
-            return new Resposta(type, start, end, url, dishIndex == null ? null : dishes.get(dishIndex).getId());
+    record Gravada(TipoMarcaReview type, int start, int end, String url, Integer dishIndex) {
+        MarcaReviewResponse resposta(List<Dish> dishes) {
+            return new MarcaReviewResponse(type, start, end, url, dishIndex == null ? null : dishes.get(dishIndex).getId());
         }
     }
 
     /** Confere uma marca contra a crítica (já sem espaços nas pontas) e a quantidade de pratos do pedido. */
-    static Gravada validar(Pedido marca, String review, int quantidadePratos) {
+    static Gravada validar(MarcaReviewRequest marca, String review, int quantidadePratos) {
         if (marca.start() < 0 || marca.end() > review.length() || marca.end() <= marca.start())
             throw RegraNegocioException.invalido("Marca fora do texto da crítica.");
         return switch (marca.type()) {

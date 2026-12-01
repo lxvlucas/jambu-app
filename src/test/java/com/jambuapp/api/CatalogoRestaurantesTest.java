@@ -277,7 +277,7 @@ class CatalogoRestaurantesTest {
         assertThat(importacao.importar(REVISOR, lote).itens().getFirst().resultado()).isEqualTo("INALTERADO");
         var r = restaurantes.findById(id).orElseThrow();
         revisao.revisar(REVISOR, id, new RevisaoRestauranteRequest(r.getVersao(),
-                SituacaoRestaurante.REJEITADO, "Revisão de teste", new RevisaoRestauranteRequest.Correcao(
+                SituacaoRestaurante.REJEITADO, "Revisão de teste", new CorrecaoRestauranteRequest(
                 "Nome corrigido próprio", -2.53, -44.30, CategoriaRestaurante.CAFE)));
         var novo = feature(gers, "Nome atualizado pela fonte", 2);
         assertThat(importacao.importar(REVISOR, lote("2026-11-18.0", novo)).itens().getFirst().restauranteId()).isEqualTo(id);
@@ -475,7 +475,7 @@ class CatalogoRestaurantesTest {
         var r = restaurantes.findById(lugar).orElseThrow();
         assertThat(item.versaoRestaurante()).isEqualTo(r.getVersao());
         revisao.revisar(REVISOR, lugar, new RevisaoRestauranteRequest(r.getVersao(), SituacaoRestaurante.ATIVO, "Nome conferido",
-                new RevisaoRestauranteRequest.Correcao("Nome certo", -2.53, -44.30, CategoriaRestaurante.RESTAURANTE)));
+                new CorrecaoRestauranteRequest("Nome certo", -2.53, -44.30, CategoriaRestaurante.RESTAURANTE)));
         assertThat(revisao.correcoesPendentes(REVISOR, 0, 50).itens()).noneMatch(c -> c.restauranteId().equals(lugar));
         assertThat(jdbc.queryForObject("select resolvido_em is not null from retornos_restaurantes where restaurante_id = ?",
                 Boolean.class, lugar)).isTrue();
@@ -490,7 +490,7 @@ class CatalogoRestaurantesTest {
         List<JsonNode> features = new ArrayList<>();
         for (int i = 0; i < 5; i++) features.add(comConfianca(feature(ids.get(i), nomes.get(i), 1), confiancas.get(i)));
         var lote = new ImportacaoOvertureRequest("2026-10-21.0", List.of("CDLA-Permissive-2.0"), features);
-        assertThat(importacao.importar(REVISOR, lote).itens()).extracting(ImportacaoOvertureService.Item::resultado)
+        assertThat(importacao.importar(REVISOR, lote).itens()).extracting(ImportacaoOvertureItem::resultado)
                 .containsExactly("CRIADO", "CRIADO", "CRIADO_PROVISORIO", "ESCONDIDO", "IGNORADO_BAIXA_CONFIANCA");
         assertThat(restaurantes.findByOvertureId(ids.get(0)).orElseThrow().getSituacao()).isEqualTo(SituacaoRestaurante.ATIVO);
         assertThat(restaurantes.findByOvertureId(ids.get(1)).orElseThrow().getSituacao()).isEqualTo(SituacaoRestaurante.ATIVO);
@@ -510,7 +510,7 @@ class CatalogoRestaurantesTest {
         // O escondido não aparece na busca nem como possível duplicata.
         assertThat(service.buscar(nomes.get(3), null, false, autor).locais()).isEmpty();
         // Reimportar o mesmo lote não duplica nada.
-        assertThat(importacao.importar(REVISOR, lote).itens()).extracting(ImportacaoOvertureService.Item::resultado)
+        assertThat(importacao.importar(REVISOR, lote).itens()).extracting(ImportacaoOvertureItem::resultado)
                 .containsExactly("INALTERADO", "INALTERADO", "INALTERADO", "ESCONDIDO", "IGNORADO_BAIXA_CONFIANCA");
         assertThat(jdbc.queryForObject("select count(*) from referencias_overture where overture_id = ?", Integer.class, ids.get(3))).isEqualTo(1);
         // Se a confiança sobe numa release nova, o escondido vira restaurante provisório e sai da tabela escondida.
@@ -610,7 +610,7 @@ class CatalogoRestaurantesTest {
         // Mudou o pin na revisão: o bairro acompanha.
         var r = restaurantes.findById(criado.restaurante().id()).orElseThrow();
         revisao.revisar(REVISOR, r.getId(), new RevisaoRestauranteRequest(r.getVersao(), SituacaoRestaurante.ATIVO, "Pin conferido",
-                new RevisaoRestauranteRequest.Correcao("Coisas do Pará Teste", -2.4910, -44.2690, CategoriaRestaurante.RESTAURANTE)));
+                new CorrecaoRestauranteRequest("Coisas do Pará Teste", -2.4910, -44.2690, CategoriaRestaurante.RESTAURANTE)));
         assertThat(service.consultar(r.getId()).bairro()).isEqualTo("Calhau");
         // Endereço do Overture que cita um bairro perto do pin vale mais que o ponto mais próximo: o pin real do
         // Outback cai mais perto do ponto da Cohama, mas o endereço diz Maranhão Novo.
@@ -675,7 +675,7 @@ class CatalogoRestaurantesTest {
         assertThat(perto.itens().getFirst().restaurante().id()).isEqualTo(maisPerto);
         assertThat(perto.itens().getFirst().distanciaMetros()).isBetween(9L, 11L);
         assertThat(perto.itens()).extracting(i -> i.restaurante().id()).isSubsetOf(dentro).doesNotContain(aDuzentos, rejeitado);
-        assertThat(perto.itens()).extracting(RestaurantesProximosResponse.Item::distanciaMetros).isSorted().allMatch(d -> d <= 150);
+        assertThat(perto.itens()).extracting(RestauranteProximo::distanciaMetros).isSorted().allMatch(d -> d <= 150);
         // Nada em 150 m: amplia para 500 m; mais longe que isso fica de fora.
         double lat2 = lat - 0.02;
         var aTrezentos = cadastros.cadastrar(autores.get(3), UUID.randomUUID().toString(),

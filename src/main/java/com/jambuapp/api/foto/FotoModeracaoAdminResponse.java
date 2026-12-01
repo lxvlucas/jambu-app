@@ -1,5 +1,6 @@
 package com.jambuapp.api.foto;
 
+import org.jspecify.annotations.Nullable;
 import java.time.Instant;
 import java.util.*;
 
@@ -14,7 +15,7 @@ public record FotoModeracaoAdminResponse(
         int largura,
         int altura,
         Instant criadaEm,
-        Instant atualizadaEm,
+        @Nullable Instant atualizadaEm,
         List<HistoricoModeracaoItem> historico) {
 
     public static FotoModeracaoAdminResponse de(Foto foto, List<RegistroModeracao> registros) {
@@ -34,27 +35,4 @@ public record FotoModeracaoAdminResponse(
                 registros.stream().map(HistoricoModeracaoItem::de).toList());
     }
 
-    public record HistoricoModeracaoItem(
-            UUID id,
-            OrigemModeracao origem,
-            ResultadoModeracao resultado,
-            String motivo,
-            String versaoPolitica,
-            String provedor,
-            String versaoModelo,
-            UUID revisorId,
-            Instant criadoEm) {
-        public static HistoricoModeracaoItem de(RegistroModeracao r) {
-            return new HistoricoModeracaoItem(
-                    r.getId(),
-                    r.getOrigem(),
-                    r.getResultado(),
-                    r.getMotivo(),
-                    r.getVersaoPolitica(),
-                    r.getProvedor(),
-                    r.getVersaoModelo(),
-                    r.getRevisorId(),
-                    r.getCriadoEm());
-        }
-    }
 }

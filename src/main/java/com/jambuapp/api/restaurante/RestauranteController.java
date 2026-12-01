@@ -17,7 +17,7 @@ public class RestauranteController {
     public RestauranteController(RestauranteService restaurantes, CadastroRestauranteService cadastros, ConsultaMealService meals) {
         this.restaurantes = restaurantes; this.cadastros = cadastros; this.meals = meals;
     }
-    @GetMapping({"", "/sugestoes"})
+    @GetMapping
     public ResponseEntity<SugestoesRestaurantesResponse> buscar(
             @AuthenticationPrincipal UsuarioAutenticado principal, @RequestParam String termo,
             @RequestParam(required = false) UUID tokenSessao, @RequestParam(defaultValue = "false") boolean ampliar) {
@@ -42,7 +42,7 @@ public class RestauranteController {
     public PaginaCursor<MealResponse> meals(@AuthenticationPrincipal UsuarioAutenticado principal, @PathVariable UUID id, @RequestParam(required = false) String cursor,
             @RequestParam(defaultValue = "20") int limite) {
         restaurantes.exigirExistente(id);
-        return meals.listar(principal.usuarioId(), null, id, null, cursor, limite);
+        return meals.listar(principal.usuarioId(), null, id, cursor, limite);
     }
     private static <T> ResponseEntity<T> semCache(T resposta) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(resposta);

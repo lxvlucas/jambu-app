@@ -27,17 +27,17 @@ public class ImportacaoOvertureService {
         this.restaurantes = restaurantes; this.catalogo = catalogo; this.revisao = revisao;
         this.area = area; this.validator = validator; this.clock = clock; this.jdbc = jdbc;
     }
-    public Resultado importar(UUID revisorId, ImportacaoOvertureRequest request) {
+    public ImportacaoOvertureResultado importar(UUID revisorId, ImportacaoOvertureRequest request) {
         revisao.exigirRevisor(revisorId);
         if (request == null || !validator.validate(request).isEmpty() || !LICENCAS.containsAll(request.licencas()))
             throw RegraNegocioException.invalido("Informe release, licenças verificadas e até 200 features GeoJSON.");
         catalogo.bloquearCatalogo();
-        List<Item> itens = new ArrayList<>();
+        List<ImportacaoOvertureItem> itens = new ArrayList<>();
         for (JsonNode feature : request.features()) itens.add(importarFeature(feature, request));
         restaurantes.flush();
-        return new Resultado(List.copyOf(itens));
+        return new ImportacaoOvertureResultado(List.copyOf(itens));
     }
-    private Item importarFeature(JsonNode feature, ImportacaoOvertureRequest request) {
+    private ImportacaoOvertureItem importarFeature(JsonNode feature, ImportacaoOvertureRequest request) {
         if (feature == null || !"Feature".equals(feature.path("type").asString()))
             throw RegraNegocioException.invalido("Cada item deve ser uma Feature GeoJSON Overture.");
         var props = feature.path("properties");
@@ -50,19 +50,19 @@ public class ImportacaoOvertureService {
         var tipo = props.path("type");
         if ((!tipo.isMissingNode() && !"place".equals(tipo.asString()))
                 || !"Point".equals(feature.path("geometry").path("type").asString()))
-            return new Item(id, "IGNORADO_TIPO", null);
+            return new ImportacaoOvertureItem(id, "IGNORADO_TIPO", null);
         var coords = feature.path("geometry").path("coordinates");
         if (!coords.isArray() || coords.size() != 2 || !coords.get(0).isNumber() || !coords.get(1).isNumber())
             throw RegraNegocioException.invalido("Coordenadas Overture inválidas.");
         double lon = coords.get(0).asDouble(), lat = coords.get(1).asDouble();
-        if (!area.contem(lat, lon)) return new Item(id, "FORA_DO_RECORTE", null);
+        if (!area.contem(lat, lon)) return new ImportacaoOvertureItem(id, "FORA_DO_RECORTE", null);
         String status = texto(props, "operating_status");
-        if (status != null && !"open".equals(status)) return new Item(id, "IGNORADO_FECHADO", null);
+        if (status != null && !"open".equals(status)) return new ImportacaoOvertureItem(id, "IGNORADO_FECHADO", null);
         // Faixas de confiança (T04, RN-43). Sem o campo, vale como confiável, como antes.
         double confianca = props.has("confidence") ? props.path("confidence").asDouble() : 1;
-        if (confianca < 0.3) return new Item(id, "IGNORADO_BAIXA_CONFIANCA", null);
+        if (confianca < 0.3) return new ImportacaoOvertureItem(id, "IGNORADO_BAIXA_CONFIANCA", null);
         var categoria = categoria(props);
-        if (categoria == null) return new Item(id, "IGNORADO_CATEGORIA", null);
+        if (categoria == null) return new ImportacaoOvertureItem(id, "IGNORADO_CATEGORIA", null);
         String nome = texto(props.path("names"), "primary");
         var fontes = props.path("sources");
         if (nome == null || nome.length() > 150 || NomesRestaurantes.normalizar(nome).length() < 2
@@ -86,18 +86,18 @@ public class ImportacaoOvertureService {
         var existente = restaurantes.findByOvertureId(id);
         if (confianca < 0.5) {
             // Restaurante que já está no catálogo não é escondido; o resto fica fora da busca.
-            if (existente.isPresent()) return new Item(id, "IGNORADO_BAIXA_CONFIANCA", existente.get().getId());
+            if (existente.isPresent()) return new ImportacaoOvertureItem(id, "IGNORADO_BAIXA_CONFIANCA", existente.get().getId());
             esconder(id, request, versao, confianca, fontes.toString(), atribuicao, nome, lat, lon, categoria, endereco);
-            return new Item(id, "ESCONDIDO", null);
+            return new ImportacaoOvertureItem(id, "ESCONDIDO", null);
         }
         if (existente.isPresent()) {
             var r = existente.get();
             if (request.release().compareTo(r.getOvertureRelease()) < 0 || versao < r.getOvertureVersao())
-                return new Item(id, "IGNORADO_ANTIGO", r.getId());
+                return new ImportacaoOvertureItem(id, "IGNORADO_ANTIGO", r.getId());
             if (request.release().equals(r.getOvertureRelease()) && versao == r.getOvertureVersao())
-                return new Item(id, "INALTERADO", r.getId());
+                return new ImportacaoOvertureItem(id, "INALTERADO", r.getId());
         }
-        var candidatos = existente.isPresent() ? List.<CadastroRestauranteResponse.Candidato>of()
+        var candidatos = existente.isPresent() ? List.<CandidatoCadastro>of()
                 : catalogo.candidatos(nome, lat, lon, null);
         var r = existente.orElseGet(() -> Restaurante.importado(nome, lat, lon, categoria, clock.instant()));
         // Não fundir por nome/proximidade. A colisão fica visível aos founders.
@@ -110,7 +110,7 @@ public class ImportacaoOvertureService {
         restaurantes.saveAndFlush(r);
         // Se estava escondido numa release anterior, agora é restaurante: sai da tabela escondida.
         if (existente.isEmpty()) jdbc.update("delete from referencias_overture where overture_id = ?", id);
-        return new Item(id, existente.isPresent() ? "ATUALIZADO" : !candidatos.isEmpty() ? "CRIADO_PARA_REVISAO"
+        return new ImportacaoOvertureItem(id, existente.isPresent() ? "ATUALIZADO" : !candidatos.isEmpty() ? "CRIADO_PARA_REVISAO"
                 : provisorio ? "CRIADO_PROVISORIO" : "CRIADO", r.getId());
     }
     /** Grava ou atualiza o lugar escondido (0,3 a 0,5); release ou versão mais antiga não sobrescreve. */
@@ -151,6 +151,4 @@ public class ImportacaoOvertureService {
         var v = node.path(campo);
         return v.isString() && !v.asString().isBlank() ? v.asString().strip() : null;
     }
-    public record Item(String overtureId, String resultado, UUID restauranteId) {}
-    public record Resultado(List<Item> itens) {}
 }

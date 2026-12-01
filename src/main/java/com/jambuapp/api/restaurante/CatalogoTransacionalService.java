@@ -68,18 +68,18 @@ public class CatalogoTransacionalService {
                     "Você já adicionou " + config.limiteCadastrosDia() + " lugares hoje. Tente de novo amanhã.",
                     java.time.Duration.between(agora, inicio.plusDays(1).toInstant()).getSeconds());
     }
-    public List<CadastroRestauranteResponse.Candidato> candidatos(String nome, double lat, double lon, UUID ignorar) {
+    public List<CandidatoCadastro> candidatos(String nome, double lat, double lon, UUID ignorar) {
         double deltaLat = config.raioDuplicataMetros() / 111000.0;
         double deltaLon = deltaLat / Math.cos(Math.toRadians(lat));
         String normalizado = NomesRestaurantes.normalizar(nome);
         return restaurantes.proximos(lat - deltaLat, lat + deltaLat, lon - deltaLon, lon + deltaLon).stream()
                 .filter(r -> !r.getId().equals(ignorar) && r.getNomeNormalizado() != null)
-                .map(r -> new CadastroRestauranteResponse.Candidato(RestauranteResumo.de(r),
+                .map(r -> new CandidatoCadastro(RestauranteResumo.de(r),
                         Math.round(NomesRestaurantes.distancia(lat, lon, r.getLatitude(), r.getLongitude())),
                         NomesRestaurantes.similaridade(normalizado, r.getNomeNormalizado())))
                 .filter(c -> c.distanciaMetros() <= config.raioDuplicataMetros() && c.similaridade() >= config.similaridadeMinima())
-                .sorted(Comparator.comparingDouble(CadastroRestauranteResponse.Candidato::similaridade).reversed()
-                        .thenComparingLong(CadastroRestauranteResponse.Candidato::distanciaMetros))
+                .sorted(Comparator.comparingDouble(CandidatoCadastro::similaridade).reversed()
+                        .thenComparingLong(CandidatoCadastro::distanciaMetros))
                 .toList();
     }
     private CadastroRestauranteResponse concluir(UUID autor, String chave, CadastroRestauranteRequest request,

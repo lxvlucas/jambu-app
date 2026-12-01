@@ -22,7 +22,7 @@ public class CurtidaController {
         curtidas.descurtir(principal.usuarioId(), id);
     }
     @GetMapping("/curtidas")
-    public CurtidaService.ResumoCurtidas resumo(@AuthenticationPrincipal UsuarioAutenticado principal, @PathVariable UUID id) {
+    public ResumoCurtidas resumo(@AuthenticationPrincipal UsuarioAutenticado principal, @PathVariable UUID id) {
         return curtidas.resumo(principal.usuarioId(), id);
     }
 }

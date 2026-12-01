@@ -19,7 +19,7 @@ public class FotoController {
         this.config = config;
     }
 
-    @PostMapping(value = {"/api/usuarios/me/foto", "/api/fotos/perfil"}, consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PostMapping(value = "/api/usuarios/me/foto", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<FotoResponse> enviarPerfil(@AuthenticationPrincipal UsuarioAutenticado principal,
             @RequestParam("arquivo") MultipartFile arquivo) {
         var resposta = fotos.enviarPerfil(principal.usuarioId(), arquivo);
@@ -44,7 +44,7 @@ public class FotoController {
         fotos.removerFotoPerfilAtual(principal.usuarioId());
     }
 
-    @GetMapping({"/api/fotos/{fotoId}", "/api/fotos/{fotoId}/status"})
+    @GetMapping("/api/fotos/{fotoId}")
     public ResponseEntity<FotoResponse> consultarStatus(@AuthenticationPrincipal UsuarioAutenticado principal,
             @PathVariable UUID fotoId) {
         return ResponseEntity.ok()
@@ -53,9 +53,8 @@ public class FotoController {
     }
 
     @GetMapping("/api/fotos/{fotoId}/conteudo")
-    public ResponseEntity<byte[]> obterConteudo(@PathVariable UUID fotoId,
-            @RequestParam(defaultValue = "false") boolean miniatura) {
-        return respostaImagemPublica(fotos.obterConteudoAprovado(fotoId, miniatura));
+    public ResponseEntity<byte[]> obterConteudo(@PathVariable UUID fotoId) {
+        return respostaImagemPublica(fotos.obterConteudoAprovado(fotoId, false));
     }
 
     @GetMapping("/api/fotos/{fotoId}/miniatura")

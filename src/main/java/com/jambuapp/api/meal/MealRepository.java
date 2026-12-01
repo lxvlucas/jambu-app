@@ -17,12 +17,10 @@ public interface MealRepository extends JpaRepository<Meal, UUID> {
             where m.excluida_em is null
               and (cast(:autor as uuid) is null or m.autor_id = :autor)
               and (cast(:restaurante as uuid) is null or m.restaurante_id = :restaurante)
-              and (cast(:timeline as uuid) is null or m.autor_id = :timeline or exists
-                  (select 1 from seguimentos s where s.seguidor_id = :timeline and s.seguido_id = m.autor_id))
               and (cast(:instante as timestamptz) is null or (m.publicada_em, m.id) < (:instante, :ultimoId))
             order by m.publicada_em desc, m.id desc
             """, nativeQuery = true)
-    List<UUID> buscarIds(UUID autor, UUID restaurante, UUID timeline, Instant instante, UUID ultimoId, Pageable pagina);
+    List<UUID> buscarIds(UUID autor, UUID restaurante, Instant instante, UUID ultimoId, Pageable pagina);
 
     // Feed (T19): "Para você" traz todos, inclusive os próprios posts (decisão 3 de 01/12, revê a RN-32);
     // na aba SEGUINDO, só de quem a pessoa segue (ninguém segue a si mesmo).

@@ -37,10 +37,10 @@ public class RestauranteLocalService {
         double deltaLon = deltaLat / Math.cos(Math.toRadians(latitude));
         var itens = restaurantes.proximos(latitude - deltaLat, latitude + deltaLat, longitude - deltaLon, longitude + deltaLon)
                 .stream()
-                .map(r -> new RestaurantesProximosResponse.Item(RestauranteResumo.de(r),
+                .map(r -> new RestauranteProximo(RestauranteResumo.de(r),
                         Math.round(NomesRestaurantes.distancia(latitude, longitude, r.getLatitude(), r.getLongitude()))))
                 .filter(i -> i.distanciaMetros() <= 500)
-                .sorted(Comparator.comparingLong(RestaurantesProximosResponse.Item::distanciaMetros)
+                .sorted(Comparator.comparingLong(RestauranteProximo::distanciaMetros)
                         .thenComparing(i -> i.restaurante().id()))
                 .toList();
         boolean algumEm150 = !itens.isEmpty() && itens.getFirst().distanciaMetros() <= 150;

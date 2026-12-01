@@ -151,7 +151,7 @@ public class MealService {
         Integer escolhido = request.choiceDishIndex();
         if (escolhido != null && (escolhido < 0 || escolhido >= request.dishes().size()))
             throw RegraNegocioException.invalido("Escolha um dos pratos da publicação para o selo.");
-        var pedidas = request.reviewMarks() == null ? List.<MarcaReview.Pedido>of() : request.reviewMarks();
+        var pedidas = request.reviewMarks() == null ? List.<MarcaReviewRequest>of() : request.reviewMarks();
         String review;
         if (pedidas.isEmpty()) {
             review = request.review() == null || request.review().isBlank() ? null : request.review().strip();

@@ -14,6 +14,23 @@ desde que o leitor esteja autenticado. Não há pedidos de seguimento, aprovaç�
 configuração de conta privada. `isPrivate`, `privateAccount`, `visibilidade` e outros
 campos desconhecidos são rejeitados no cadastro e na atualização.
 
+## Contrato versionado (OpenAPI)
+
+`docs/openapi.json` é a fonte dos tipos do app (`npm run api:tipos` no `jambu-interface`). Ele sai do próprio
+código pelo springdoc, que fica **desligado por padrão** (`springdoc.api-docs.enabled=false`: não há
+`/v3/api-docs` em produção). O `ContratoOpenApiTest` compara o arquivo com o gerado e falha se o código mudar o
+contrato sem atualizá-lo. Para regerar depois de mudar um DTO:
+
+```powershell
+mvn -o "-Djambu.openapi.regerar=true" "-Dtest=ContratoOpenApiTest" test
+```
+
+Regra dos tipos gerados (records): na **resposta**, todo campo é obrigatório e só aceita `null` quando o componente
+tem `@Nullable` (JSpecify); record com `@JsonInclude(NON_NULL)` omite o nulo (nada obrigatório). No **pedido**
+(`*Request`), obrigatório é só o que tem `@NotNull`, `@NotBlank` ou `@NotEmpty`. Cada recurso tem **uma** rota:
+os aliases `/api/fotos/{id}/status`, `POST /api/fotos/perfil`, `?miniatura=true`, `/api/restaurantes/sugestoes`
+e `/api/timeline` saíram na fase 3.
+
 ## Rotas
 
 | Método e caminho | Resultado |
@@ -68,7 +85,6 @@ campos desconhecidos são rejeitados no cadastro e na atualização.
 | `DELETE /api/meals/{id}/comentarios/{comentarioId}` | 204; só o autor do comentário ou o dono do post |
 | `GET /api/meals/{id}/link` | `{ "url": "..." }`; própria ou de conta seguida |
 | `GET /api/feed?aba=PARA_VOCE` ou `?aba=SEGUINDO` | Feed do app, sem os próprios posts; ver abaixo |
-| `GET /api/timeline` | Meals próprias e de contas seguidas (fica até o app usar o feed) |
 
 Listas de usuários/seguimentos retornam `{ "itens": [], "pagina": 0, "total": 0 }`; página começa
 em 0, limite entre 1 e 50. Buscas aceitam até 100 caracteres. Listas de Meals recebem
@@ -85,13 +101,13 @@ exclusão devolve 204. Comentário de outro post ou inexistente: 404. O comentá
 lista e fica marcado no banco (`excluido_em`).
 
 **Feed (T19).** `GET /api/feed?aba=PARA_VOCE&cursor=&limite=20`: `PARA_VOCE` traz os posts de todos,
-**inclusive os de quem lê** (decisão 3 de 01/12, revê a RN-32); `SEGUINDO`, só de quem a pessoa segue. Mesma ordem, cursor e limite da timeline. Cada item é o **card único de Meal** (abaixo),
+**inclusive os de quem lê** (decisão 3 de 01/12, revê a RN-32); `SEGUINDO`, só de quem a pessoa segue. Cursor e `limite` (1 a 50) como nas demais listas. Cada item é o **card único de Meal** (abaixo),
 sem envelope. `SEGUINDO` vazio volta
 `{ "itens": [], "proximoCursor": null }`, e o app mostra "Siga pessoas para ver os posts delas aqui".
 `aba` ausente ou fora das duas: 400 `requisicao_invalida`.
 Não decodifique ou construa cursores no cliente. Ordenação: publicação e UUID,
 ambos decrescentes. Novos posts posteriores à primeira página aparecem ao atualizar
-a timeline; mudanças em seguimentos/exclusões podem alterar as páginas seguintes.
+o feed; mudanças em seguimentos/exclusões podem alterar as páginas seguintes.
 
 ## Cadastro e sessão
 
@@ -279,7 +295,7 @@ Duas publicações simultâneas com a mesma foto: só uma leva. O antigo `fotoId
 (enviado, dá 400: a API recusa campos desconhecidos).
 
 **Card único de Meal.** Publicar, editar, `GET /api/meals/{id}`, o feed, `/api/usuarios/{id}/meals`,
-`/api/restaurantes/{id}/meals` e a timeline devolvem o mesmo formato, montado para quem lê:
+`/api/restaurantes/{id}/meals` devolvem o mesmo formato, montado para quem lê:
 
 ```json
 {
@@ -328,7 +344,7 @@ Versão ausente/desatualizada retorna 409. A edição avança a versão mesmo qu
 um Dish muda. Data omitida na edição preserva a data existente; review/modalidade
 omitidos são limpos. Autor e instante de publicação permanecem os mesmos.
 
-Uma Meal removida retorna 404 e sai de timeline, perfis e médias. Edição no mesmo
+Uma Meal removida retorna 404 e sai do feed, de perfis e de médias. Edição no mesmo
 restaurante legado continua permitida. Novas publicações e troca de restaurante
 exigem restaurante local selecionável, inclusive provisório. Nota do restaurante é a média das médias não arredondadas de suas
 Meals ativas, com o mesmo peso por Meal; arredondamento só na resposta.

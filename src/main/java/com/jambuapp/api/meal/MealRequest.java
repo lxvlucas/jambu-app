@@ -13,7 +13,7 @@ import jakarta.validation.constraints.*;
 public record MealRequest(@NotNull UUID restauranteId,
         @NotEmpty @Size(max = 50) List<@NotNull @Valid DishRequest> dishes,
         @Size(max = 10000) String review,
-        @Size(max = 500) List<MarcaReview.@NotNull @Valid Pedido> reviewMarks,
+        @Size(max = 500) List<@NotNull @Valid MarcaReviewRequest> reviewMarks,
         Integer choiceDishIndex,
         Modalidade modalidade, LocalDate dataRefeicao, @PositiveOrZero Long versao) {
     /** Sem marcas nem Choice (o caso comum nos testes e scripts). */

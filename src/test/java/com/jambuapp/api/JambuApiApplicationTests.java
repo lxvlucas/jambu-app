@@ -196,7 +196,7 @@ class JambuApiApplicationTests {
                 new DishRequest(null, "Pato no tucupi", new BigDecimal("4"), null, foto(autor))),
                 null, null, null, null);
         var meal = meals.publicar(autor, "dish-completo", pedido);
-        assertThat(meal.dishes()).extracting(MealResponse.DishResponse::preco).containsExactly(new BigDecimal("32.50"), null);
+        assertThat(meal.dishes()).extracting(DishResponse::preco).containsExactly(new BigDecimal("32.50"), null);
         assertThat(consultas.consultar(autor, meal.id())).isEqualTo(meal);
         assertThat(jdbc.queryForList("select comeria_novamente from dishes where meal_id = ?", Boolean.class, meal.id()))
                 .containsOnly(false);
@@ -445,7 +445,7 @@ class JambuApiApplicationTests {
         assertThat(pendente.path("dishes").get(0).path("foto").isNull()).isTrue();
         assertThat(pendente.path("seguindoAutor").asBoolean()).isFalse();
 
-        processadorModeracao.processarLote();
+        processarFilaAte(fotoPerfil, fotoPost);
         seguimentos.seguir(leitor.id(), autor.id());
         var aprovado = card(token, post.id());
         assertThat(aprovado.path("autor").path("avatar").path("id").asString()).isEqualTo(fotoPerfil.toString());
@@ -675,9 +675,9 @@ class JambuApiApplicationTests {
         assertThat(http("POST", "/api/meals", token, json.writeValueAsString(pedidoPorPrato(null,
                 List.of(prato(null, "Prato", "4", fotoPost)))), "publica").statusCode()).isEqualTo(201);
         UUID fotoPerfil = fotoService.enviarPerfilBytes(autor.id(), JPEG_TESTE).id();
-        processadorModeracao.processarLote();
+        processarFilaAte(fotoPerfil);
         for (String caminho : List.of("/api/fotos/" + fotoPost + "/conteudo", "/api/fotos/" + fotoPost + "/miniatura",
-                "/api/fotos/" + fotoPost + "/conteudo?miniatura=true", "/api/fotos/" + fotoPerfil + "/conteudo")) {
+                "/api/fotos/" + fotoPerfil + "/conteudo")) {
             var resposta = httpBytes(caminho, null);
             assertThat(resposta.statusCode()).as(caminho).isEqualTo(200);
             assertThat(resposta.headers().firstValue("Content-Type")).hasValue("image/jpeg");
@@ -718,12 +718,42 @@ class JambuApiApplicationTests {
         var autor = conta();
         UUID foto = fotosAprovadas(autor.id(), 1).getFirst();
         assertThat(http("GET", "/api/fotos/" + foto, null, null, null).statusCode()).isEqualTo(401);
-        assertThat(http("GET", "/api/fotos/" + foto + "/status", null, null, null).statusCode()).isEqualTo(401);
         assertThat(httpBytes("/api/moderacao/fotos/" + foto + "/conteudo", null).statusCode()).isEqualTo(401);
         assertThat(http("DELETE", "/api/fotos/" + foto, null, null, null).statusCode()).isEqualTo(401);
         assertThat(httpMultipart("/api/fotos", null, JPEG_TESTE).statusCode()).isEqualTo(401);
         String token = auth.login(new LoginRequest(autor.username(), SENHA)).token();
         assertThat(http("GET", "/api/fotos/" + foto, token, null, null).headers().firstValue("Cache-Control")).hasValue("no-store");
+    }
+
+    @Test
+    void rotasDuplicadasSairamEFicaUmaRotaPorRecurso() throws Exception {
+        // Fase 3 (contrato): cada recurso tem uma rota. Os aliases antigos deixam de responder como antes.
+        var autor = conta();
+        String token = auth.login(new LoginRequest(autor.username(), SENHA)).token();
+        UUID foto = fotosAprovadas(autor.id(), 1).getFirst();
+        assertThat(http("POST", "/api/meals", token, json.writeValueAsString(pedidoPorPrato(null,
+                List.of(prato(null, "Prato", "4", foto)))), "rotas").statusCode()).isEqualTo(201);
+        assertThat(http("GET", "/api/fotos/" + foto + "/status", token, null, null).statusCode()).isEqualTo(404);
+        assertThat(http("GET", "/api/timeline", token, null, null).statusCode()).isEqualTo(404);
+        // "sugestoes" agora é só um id inválido de restaurante.
+        assertThat(http("GET", "/api/restaurantes/sugestoes?termo=arroz", token, null, null).statusCode()).isEqualTo(400);
+        // /api/fotos/perfil cai no padrão /api/fotos/{id}, que não aceita POST.
+        assertThat(httpMultipart("/api/fotos/perfil", token, JPEG_TESTE).statusCode()).isEqualTo(405);
+        // ?miniatura=true não muda mais nada: a miniatura é só /miniatura.
+        var inteira = httpBytes("/api/fotos/" + foto + "/conteudo", null).body();
+        assertThat(httpBytes("/api/fotos/" + foto + "/conteudo?miniatura=true", null).body()).isEqualTo(inteira);
+        assertThat(httpBytes("/api/fotos/" + foto + "/miniatura", null).body()).isNotEqualTo(inteira);
+        // As canônicas seguem de pé.
+        assertThat(http("GET", "/api/fotos/" + foto, token, null, null).statusCode()).isEqualTo(200);
+        assertThat(httpMultipart("/api/usuarios/me/foto", token, JPEG_TESTE).statusCode()).isEqualTo(201);
+        assertThat(http("GET", "/api/feed?aba=SEGUINDO", token, null, null).statusCode()).isEqualTo(200);
+    }
+
+    @Test
+    void apiDocsDesligadoPorPadrao() throws Exception {
+        // O OpenAPI só existe com springdoc.api-docs.enabled=true (teste de contrato); em produção, 404.
+        String token = auth.login(new LoginRequest(conta().username(), SENHA)).token();
+        assertThat(http("GET", "/v3/api-docs", token, null, null).statusCode()).isEqualTo(404);
     }
 
     @Test
@@ -756,7 +786,7 @@ class JambuApiApplicationTests {
         meals.excluir(autor.id(), segunda.id());
         assertThat(restauranteService.consultar(restaurante).notaMedia()).isNull();
         assertThat(restauranteService.consultar(restaurante).quantidadeAvaliacoes()).isZero();
-        assertThat(consultas.listar(autor.id(), null, restaurante, null, null, 20).itens()).isEmpty();
+        assertThat(consultas.listar(autor.id(), null, restaurante, null, 20).itens()).isEmpty();
         assertThat(usuarios.consultar(autor.id()).quantidadeMeals()).isEqualTo(1);
     }
 
@@ -828,13 +858,15 @@ class JambuApiApplicationTests {
     }
 
     @Test
-    void seguimentoMudaTimelineECompartilhamentoECursorDesempataMesmoInstante() {
+    void seguimentoMudaOFeedSeguindoECompartilhamentoECursorDesempataMesmoInstante() {
+        // Fase 3: a timeline saiu; o feed "Seguindo" é a rota canônica (sem os meus posts).
         UUID autor = conta().id();
         UUID seguido = conta().id();
-        var propria = publicar(autor, "5");
+        publicar(autor, "5");
         var externa = publicar(seguido, "3");
         publicar(seguido, "4");
-        assertThat(consultas.listar(autor, null, null, autor, null, 20).itens()).extracting(MealResponse::id).containsExactly(propria.id());
+        publicar(seguido, "2");
+        assertThat(consultas.feed(autor, AbaFeed.SEGUINDO, null, 20).itens()).isEmpty();
         assertThatThrownBy(() -> meals.gerarLink(autor, externa.id())).isInstanceOf(RegraNegocioException.class);
         assertThatThrownBy(() -> seguimentos.seguir(autor, autor)).isInstanceOf(RegraNegocioException.class);
         seguimentos.seguir(autor, seguido);
@@ -846,14 +878,14 @@ class JambuApiApplicationTests {
         Set<UUID> vistos = new HashSet<>();
         String cursor = null;
         do {
-            var pagina = consultas.listar(autor, null, null, autor, cursor, 1);
+            var pagina = consultas.feed(autor, AbaFeed.SEGUINDO, cursor, 1);
             assertThat(pagina.itens()).hasSize(1);
             assertThat(vistos.add(pagina.itens().getFirst().id())).isTrue();
             cursor = pagina.proximoCursor();
         } while (cursor != null);
         assertThat(vistos).hasSize(3);
         seguimentos.deixarDeSeguir(autor, seguido);
-        assertThat(consultas.listar(autor, null, null, autor, null, 20).itens()).hasSize(1);
+        assertThat(consultas.feed(autor, AbaFeed.SEGUINDO, null, 20).itens()).isEmpty();
         assertThat(usuarios.consultar(seguido).seguidores()).isZero();
     }
 
@@ -881,8 +913,8 @@ class JambuApiApplicationTests {
         assertThat(perfil.statusCode()).isEqualTo(200);
         assertThat(perfil.body()).doesNotContain("email", "celular", "senha", "token");
         assertThat(http("GET", "/api/usuarios/me", token, null, null).body()).contains(autor.email());
-        assertThat(http("GET", "/api/timeline?limite=999", token, null, null).statusCode()).isEqualTo(400);
-        assertThat(http("GET", "/api/timeline?cursor=invalido", token, null, null).statusCode()).isEqualTo(400);
+        assertThat(http("GET", "/api/feed?aba=SEGUINDO&limite=999", token, null, null).statusCode()).isEqualTo(400);
+        assertThat(http("GET", "/api/feed?aba=SEGUINDO&cursor=invalido", token, null, null).statusCode()).isEqualTo(400);
         String corpo = json.writeValueAsString(pedido(autor.id(), "5"));
         assertThat(http("POST", "/api/meals", token, corpo, null).statusCode()).isEqualTo(400);
         assertThat(http("POST", "/api/meals", token, corpo.substring(0, corpo.length() - 1) + ",\"autorId\":\"" + autor.id() + "\"}", "fraude").statusCode()).isEqualTo(400);
@@ -1081,7 +1113,7 @@ class JambuApiApplicationTests {
         assertThat(perfil.body()).doesNotContain("email", "celular", "senha", "sessao", "token");
         assertThat(http("GET", "/api/usuarios/" + autor.id() + "/meals", token, null, null).body()).contains(meal.id().toString());
         assertThat(http("GET", "/api/meals/" + meal.id(), token, null, null).statusCode()).isEqualTo(200);
-        assertThat(consultas.listar(leitor.id(), null, null, leitor.id(), null, 20).itens()).isEmpty();
+        assertThat(consultas.feed(leitor.id(), AbaFeed.SEGUINDO, null, 20).itens()).isEmpty();
         for (String campo : List.of("isPrivate", "privateAccount", "visibilidade")) {
             var cadastro = (tools.jackson.databind.node.ObjectNode) json.valueToTree(new CadastroRequest("priv_teste", "priv@example.test", NOME_TESTE, SENHA));
             cadastro.put(campo, true);
@@ -1091,7 +1123,7 @@ class JambuApiApplicationTests {
             assertThat(http("PUT", "/api/usuarios/me", token, json.writeValueAsString(atualizacao), null).statusCode()).isEqualTo(400);
         }
         assertThat(http("PUT", "/api/usuarios/" + autor.id() + "/seguimento", token, null, null).statusCode()).isEqualTo(204);
-        assertThat(consultas.listar(leitor.id(), null, null, leitor.id(), null, 20).itens()).hasSize(1);
+        assertThat(consultas.feed(leitor.id(), AbaFeed.SEGUINDO, null, 20).itens()).hasSize(1);
     }
 
     @Test
@@ -1099,7 +1131,7 @@ class JambuApiApplicationTests {
         var usuario = conta();
         String token = auth.login(new LoginRequest(usuario.username(), SENHA)).token();
         UUID sessaoPlaces = UUID.randomUUID();
-        var sugestoes = http("GET", "/api/restaurantes/sugestoes?termo=arroz&tokenSessao=" + sessaoPlaces, token, null, null);
+        var sugestoes = http("GET", "/api/restaurantes?termo=arroz&tokenSessao=" + sessaoPlaces, token, null, null);
         assertThat(sugestoes.statusCode()).isEqualTo(200);
         assertThat(sugestoes.headers().firstValue("Cache-Control")).hasValue("no-store");
         assertThat(places.ultimoToken).isEqualTo(sessaoPlaces);
@@ -1139,7 +1171,7 @@ class JambuApiApplicationTests {
         assertThat(jdbc.queryForObject("select meal_id is null from fotos_meal where id = ?", Boolean.class, fotoId)).isTrue();
         assertThat(http("GET", "/api/fotos/" + fotoId, tokenOutro, null, null).statusCode()).isEqualTo(403);
         assertThat(http("GET", "/api/fotos/" + fotoId, tokenAutor, null, null).statusCode()).isEqualTo(200);
-        processadorModeracao.processarLote();
+        processarFilaAte(fotoId);
         assertThat(httpBytes("/api/fotos/" + fotoId + "/conteudo", tokenAutor).statusCode()).isEqualTo(404);
         String chave = jdbc.queryForObject("select chave_arquivo from fotos where id = ?", String.class, fotoId);
         clock.agora = clock.agora.plus(Duration.ofHours(23));
@@ -1183,7 +1215,7 @@ class JambuApiApplicationTests {
         assertThat(http("GET", "/api/fotos/" + fotoPostId, tokenAutor, null, null).statusCode()).isEqualTo(200);
 
         // Executa a fila automática de moderação -> ambas aprovadas.
-        processadorModeracao.processarLote();
+        processarFilaAte(fotoPerfilId, fotoPostId);
         assertThat(usuarios.consultar(autor.id()).foto()).isNotNull();
         assertThat(usuarios.consultar(autor.id()).foto().id()).isEqualTo(fotoPerfilId);
         assertThat(fotosDoCard(consultas.consultar(autor.id(), meal.id()))).singleElement().satisfies(f -> {
@@ -1379,7 +1411,7 @@ class JambuApiApplicationTests {
 
         moderacaoSimulada.sinais = Map.of("explicit_nudity", "85.00");
         UUID fotoId = UUID.fromString(json.readTree(httpMultipart("/api/usuarios/me/foto", tokenAutor, jpeg).body()).path("id").asString());
-        processadorModeracao.processarLote();
+        processarFilaAte(fotoId);
         assertThat(jdbc.queryForObject("select status from fotos where id = ?", String.class, fotoId)).isEqualTo("REJEITADA");
 
         // Autor contesta a rejeição automática -> passa para EM_REVISAO.
@@ -1562,11 +1594,24 @@ class JambuApiApplicationTests {
             estatisticas.setStatisticsEnabled(false);
         }
     }
+    /**
+     * Roda a fila de moderação até estas fotos saírem de PENDENTE. O lote é global, limitado e começa pelas tarefas
+     * mais antigas: um único lote pode não chegar nelas quando outros testes deixaram fotos pendentes na frente.
+     */
+    private void processarFilaAte(UUID... fotos) {
+        for (int volta = 0; volta < 50; volta++) {
+            processadorModeracao.processarLote();
+            Integer pendentes = jdbc.queryForObject("select count(*) from fotos where id = any(?) and status = 'PENDENTE'",
+                    Integer.class, (Object) fotos);
+            if (pendentes != null && pendentes == 0) return;
+        }
+        throw new AssertionError("Fotos ainda pendentes na fila de moderação: " + Arrays.toString(fotos));
+    }
     /** Fotos do post enviadas e já aprovadas pela fila de moderação (fluxo real, sem tocar no banco). */
     private List<UUID> fotosAprovadas(UUID autor, int quantidade) {
         List<UUID> ids = new ArrayList<>();
         for (int i = 0; i < quantidade; i++) ids.add(fotoService.enviarSoltaBytes(autor, JPEG_TESTE).id());
-        processadorModeracao.processarLote();
+        processarFilaAte(ids.toArray(UUID[]::new));
         return ids;
     }
     /** Corpo JSON de POST/PUT /api/meals no formato da 2b: a foto vai dentro de cada prato. */
@@ -1642,7 +1687,7 @@ class JambuApiApplicationTests {
     }
     /** Fotos aprovadas do card, na ordem dos pratos (equivale ao antigo "fotos" do post). */
     private static List<FotoPublicaResponse> fotosDoCard(MealResponse meal) {
-        return meal.dishes().stream().map(MealResponse.DishResponse::foto).filter(Objects::nonNull).toList();
+        return meal.dishes().stream().map(DishResponse::foto).filter(Objects::nonNull).toList();
     }
     private List<UUID> fotosDa(UUID mealId) {
         return jdbc.queryForList("select id from fotos_meal where meal_id = ? order by ordem", UUID.class, mealId);

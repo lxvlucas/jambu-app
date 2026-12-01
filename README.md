@@ -188,9 +188,9 @@ e [verificação de 20/10](docs/persistencia-local-2026-10-20.md). Os registros 
 permanecem como histórico datado.
 
 Consultas de negócio exigem Bearer. O fluxo permite cadastrar, entrar, seguir,
-selecionar restaurante, publicar Meals, consultar timeline e editar/excluir.
+selecionar restaurante, publicar Meals, consultar o feed e editar/excluir.
 Seguir é imediato. Consultar perfil ou Meal de outra conta não exige segui-la;
-a timeline continua restrita a próprias e seguidas. Novas Meals usam restaurante
+a aba Seguindo do feed mostra só as contas seguidas. Novas Meals usam restaurante
 local selecionável, inclusive provisório, e snapshots com UUID/placeId, sem dados Google.
 O link de compartilhamento aponta inicialmente para o detalhe JSON autenticado;
 a interface web poderá substituir a URL base.

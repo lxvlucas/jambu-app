@@ -21,7 +21,7 @@ public class RevisaoRestauranteController {
                 .body(service.listar(principal.usuarioId(), situacao, pagina, limite));
     }
     @GetMapping("/retornos")
-    public ResponseEntity<PaginaResponse<RevisaoRestauranteService.CorrecaoPendenteResponse>> correcoes(
+    public ResponseEntity<PaginaResponse<CorrecaoPendenteResponse>> correcoes(
             @AuthenticationPrincipal UsuarioAutenticado principal,
             @RequestParam(defaultValue = "0") int pagina, @RequestParam(defaultValue = "20") int limite) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
