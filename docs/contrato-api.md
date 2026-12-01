@@ -86,12 +86,8 @@ lista e fica marcado no banco (`excluido_em`).
 
 **Feed (T19).** `GET /api/feed?aba=PARA_VOCE&cursor=&limite=20`: `PARA_VOCE` traz os posts de todos os
 outros usuários; `SEGUINDO`, só de quem a pessoa segue. **Nenhuma aba traz os próprios posts**, que
-ficam no perfil. Mesma ordem, cursor e limite da timeline. Cada item é
-`{ "meal": { ...Meal... }, "nomeRestaurante": "Coisas do Pará", "curtidas": 2, "curtidaPorMim": true, "comentarios": 3 }`,
-com o nome vindo do catálogo do Jambu (`null` só nas referências antigas do Google ainda sem nome).
-`curtidas`, `curtidaPorMim` e `comentarios` (só os ativos) ficam no item, fora da Meal. O motivo
-original (a resposta da publicação era guardada para a idempotência) deixou de existir no P1-5; o
-formato será unificado no card único de Meal. `SEGUINDO` vazio volta
+ficam no perfil. Mesma ordem, cursor e limite da timeline. Cada item é o **card único de Meal** (abaixo),
+sem envelope. `SEGUINDO` vazio volta
 `{ "itens": [], "proximoCursor": null }`, e o app mostra "Siga pessoas para ver os posts delas aqui".
 `aba` ausente ou fora das duas: 400 `requisicao_invalida`.
 Não decodifique ou construa cursores no cliente. Ordenação: publicação e UUID,
@@ -257,10 +253,29 @@ de 24 h e ainda sem post) e não ter sido rejeitada. Qualquer foto fora disso (d
 vencida, rejeitada ou inexistente) dá 400 `dados_invalidos` com a mesma mensagem, para não revelar se a
 foto de outra pessoa existe; nada é publicado. Duas publicações simultâneas com a mesma foto: só uma leva.
 
-A resposta inclui id, resumo do autor, referência do restaurante `{ "id": "UUID", "googlePlaceId": "..." }`, Dishes com IDs,
-`fotos` (as aprovadas, na ordem do post: `[{ "id", "url", "urlMiniatura" }]`; vazia enquanto nenhuma foi
-aprovada), notaOverall com duas casas, review, comeriaNovamente, modalidade, dataRefeicao,
-publicadaEm, editadaEm e versao. Não inclui contato, hash ou entidade JPA. Desde a T16 os dishes não têm
+**Card único de Meal.** Publicar, editar, `GET /api/meals/{id}`, o feed, `/api/usuarios/{id}/meals`,
+`/api/restaurantes/{id}/meals` e a timeline devolvem o mesmo formato, montado para quem lê:
+
+```json
+{
+  "id": "UUID",
+  "autor": { "id": "UUID", "username": "ana", "avatar": { "id", "url", "urlMiniatura", "largura", "altura" } },
+  "restaurante": { "id": "UUID", "nome": "Coisas do Pará", "bairro": "Cohajap", "categoria": "RESTAURANTE" },
+  "dishes": [{ "id", "nome", "nota", "comeriaNovamente", "preco" }],
+  "fotos": [{ "id", "url", "urlMiniatura", "largura": 1080, "altura": 1440 }],
+  "notaOverall": 4.25, "review": "...", "comeriaNovamente": true, "modalidade": null, "dataRefeicao": "2026-10-19",
+  "publicadaEm": "...", "editadaEm": null, "versao": 0,
+  "curtidas": 2, "comentarios": 3, "curtidaPorMim": true, "seguindoAutor": false
+}
+```
+
+`autor.avatar` é a foto de perfil **aprovada** ou `null` (pendente/reprovada nunca aparece). O restaurante
+vem do catálogo do Jambu (nunca do Google); `nome`, `bairro` e `categoria` podem ser `null` em cadastros
+antigos. `fotos`: as aprovadas, na ordem do post (a 1ª é a capa), vazia enquanto nenhuma foi aprovada;
+`largura`/`altura` em pixels dão a proporção sem baixar a imagem. `comentarios` conta só os ativos.
+`curtidaPorMim` e `seguindoAutor` dependem de quem lê; no próprio post `seguindoAutor` é `false`.
+O card é montado em lote (número de consultas constante por página). Não inclui contato, hash ou
+entidade JPA. Desde a T16 os dishes não têm
 mais `foto`: a foto é do post, e a marcação de quais dishes aparecem em cada foto vem na T17.
 
 Repetição equivalente retorna 201 e a Meal **no estado atual** (igual ao `GET /api/meals/{id}`):

@@ -39,10 +39,10 @@ public class RestauranteController {
     @GetMapping("/{id}")
     public ResponseEntity<RestauranteResponse> consultar(@PathVariable UUID id) { return semCache(restaurantes.consultar(id)); }
     @GetMapping("/{id}/meals")
-    public PaginaCursor<MealResponse> meals(@PathVariable UUID id, @RequestParam(required = false) String cursor,
+    public PaginaCursor<MealResponse> meals(@AuthenticationPrincipal UsuarioAutenticado principal, @PathVariable UUID id, @RequestParam(required = false) String cursor,
             @RequestParam(defaultValue = "20") int limite) {
         restaurantes.exigirExistente(id);
-        return meals.listar(null, id, null, cursor, limite);
+        return meals.listar(principal.usuarioId(), null, id, null, cursor, limite);
     }
     private static <T> ResponseEntity<T> semCache(T resposta) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(resposta);

@@ -130,6 +130,16 @@ public class FotoTransacionalService {
         return List.copyOf(removidas);
     }
 
+    /** Foto de perfil aprovada de cada pessoa; quem não tem (ou só tem pendente/reprovada) não aparece no mapa. */
+    @Transactional(readOnly = true)
+    public Map<UUID, FotoPublicaResponse> avataresAprovados(Collection<UUID> usuarioIds) {
+        if (usuarioIds.isEmpty()) return Map.of();
+        Map<UUID, FotoPublicaResponse> mapa = new HashMap<>();
+        for (var foto : fotosPerfil.findByUsuarioAtivoIdInAndStatus(usuarioIds, StatusModeracaoFoto.APROVADA))
+            mapa.put(foto.getUsuarioAtivoId(), FotoPublicaResponse.de(foto));
+        return mapa;
+    }
+
     /** Fotos aprovadas de cada post, na ordem; post sem foto aprovada não aparece no mapa. */
     @Transactional(readOnly = true)
     public Map<UUID, List<FotoPublicaResponse>> aprovadasPorMeal(Collection<UUID> mealIds) {

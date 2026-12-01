@@ -1,70 +1,48 @@
 package com.jambuapp.api.meal;
 
 import java.util.*;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import com.jambuapp.api.comum.*;
-import com.jambuapp.api.foto.FotoPublicaResponse;
-import com.jambuapp.api.foto.FotoTransacionalService;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
 
+/** Leituras de Meal. Toda rota devolve o mesmo card ({@link MealResponse}), montado para quem lê. */
 @Service
 @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
 public class ConsultaMealService {
     private final MealRepository meals;
-    private final FotoTransacionalService fotos;
-    private final CurtidaService curtidas;
-    private final ComentarioService comentarios;
-    public ConsultaMealService(MealRepository meals, FotoTransacionalService fotos, CurtidaService curtidas,
-            ComentarioService comentarios) {
+    private final MontadorCardMeal cards;
+    ConsultaMealService(MealRepository meals, MontadorCardMeal cards) {
         this.meals = meals;
-        this.fotos = fotos;
-        this.curtidas = curtidas;
-        this.comentarios = comentarios;
+        this.cards = cards;
     }
-    public MealResponse consultar(UUID id) {
+    public MealResponse consultar(UUID leitor, UUID id) {
         var meal = meals.findByIdAndExcluidaEmIsNull(id).orElseThrow(RegraNegocioException::inexistente);
-        return MealResponse.de(meal, fotos.aprovadasPorMeal(List.of(meal.getId())).getOrDefault(meal.getId(), List.of()));
+        return cards.montar(leitor, List.of(meal)).getFirst();
     }
-    public PaginaCursor<MealResponse> listar(UUID autor, UUID restaurante, UUID timeline, String cursor, int limite) {
-        return pagina(cursor, limite, (posicao, pagina) -> meals.buscarIds(autor, restaurante, timeline,
-                posicao.instante(), posicao.id(), pagina), ids -> (meal, resposta) -> resposta);
+    public PaginaCursor<MealResponse> listar(UUID leitor, UUID autor, UUID restaurante, UUID timeline, String cursor, int limite) {
+        return pagina(leitor, cursor, limite, (posicao, pagina) -> meals.buscarIds(autor, restaurante, timeline,
+                posicao.instante(), posicao.id(), pagina));
     }
-    /**
-     * Feed (T19): a Meal, o nome do restaurante (do catálogo do Jambu, nunca do Google), as curtidas e o total
-     * de comentários (T21). Os contadores ainda ficam no item do feed, fora da MealResponse; desde o P1-5 nada
-     * impede levá-los para a Meal, o que o card único de Meal vai fazer.
-     */
-    public PaginaCursor<ItemFeed> feed(UUID usuario, AbaFeed aba, String cursor, int limite) {
-        return pagina(cursor, limite, (posicao, pagina) -> meals.buscarIdsFeed(usuario, aba == AbaFeed.SEGUINDO,
-                posicao.instante(), posicao.id(), pagina), ids -> {
-                    var resumos = curtidas.resumos(usuario, ids);
-                    var totais = comentarios.totais(ids);
-                    return (meal, resposta) -> {
-                        var c = resumos.getOrDefault(meal.getId(), new CurtidaService.ResumoCurtidas(0, false));
-                        return new ItemFeed(resposta, meal.getRestaurante().getNome(), c.quantidade(), c.curtidaPorMim(),
-                                totais.getOrDefault(meal.getId(), 0L));
-                    };
-                });
+    /** Feed (T19): abas "Para você" e "Seguindo"; o restaurante vem do catálogo do Jambu, nunca do Google. */
+    public PaginaCursor<MealResponse> feed(UUID usuario, AbaFeed aba, String cursor, int limite) {
+        return pagina(usuario, cursor, limite, (posicao, pagina) -> meals.buscarIdsFeed(usuario, aba == AbaFeed.SEGUINDO,
+                posicao.instante(), posicao.id(), pagina));
     }
-    public record ItemFeed(MealResponse meal, String nomeRestaurante, long curtidas, boolean curtidaPorMim, long comentarios) {}
-    private <T> PaginaCursor<T> pagina(String cursor, int limite,
-            java.util.function.BiFunction<CursorMeal, PageRequest, List<UUID>> buscar,
-            Function<List<UUID>, java.util.function.BiFunction<Meal, MealResponse, T>> montador) {
+    private PaginaCursor<MealResponse> pagina(UUID leitor, String cursor, int limite,
+            BiFunction<CursorMeal, PageRequest, List<UUID>> buscar) {
         Paginacao.limite(limite);
         var ids = buscar.apply(CursorMeal.ler(cursor), PageRequest.of(0, limite + 1));
         if (ids.isEmpty()) return new PaginaCursor<>(List.of(), null);
         boolean mais = ids.size() > limite;
         var selecionados = ids.subList(0, Math.min(limite, ids.size()));
-        var carregadas = meals.buscarCompletas(selecionados);
-        Map<UUID, List<FotoPublicaResponse>> fotosPorMeal = fotos.aprovadasPorMeal(selecionados);
-        var porId = carregadas.stream().collect(Collectors.toMap(Meal::getId, Function.identity()));
-        var ultima = porId.get(selecionados.getLast());
-        var item = montador.apply(selecionados);
-        var itens = selecionados.stream().map(porId::get)
-                .map(m -> item.apply(m, MealResponse.de(m, fotosPorMeal.getOrDefault(m.getId(), List.of())))).toList();
-        return new PaginaCursor<>(itens, mais ? new CursorMeal(ultima.getPublicadaEm(), ultima.getId()).codificar() : null);
+        var porId = meals.buscarCompletas(selecionados).stream().collect(Collectors.toMap(Meal::getId, Function.identity()));
+        var ordenadas = selecionados.stream().map(porId::get).toList();
+        var ultima = ordenadas.getLast();
+        return new PaginaCursor<>(cards.montar(leitor, ordenadas),
+                mais ? new CursorMeal(ultima.getPublicadaEm(), ultima.getId()).codificar() : null);
     }
 }

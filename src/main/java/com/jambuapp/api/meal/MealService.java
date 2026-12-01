@@ -24,6 +24,7 @@ public class MealService {
     private final RestauranteRepository restaurantes;
     private final MealRepository meals;
     private final ConsultaMealService consultas;
+    private final MontadorCardMeal cards;
     private final PublicacaoIdempotenteRepository idempotencias;
     private final SeguimentoRepository seguimentos;
     private final FotoTransacionalService fotoTransacional;
@@ -33,13 +34,14 @@ public class MealService {
     private final JsonMapper json;
     private final Validator validator;
     public MealService(UsuarioRepository usuarios, RestauranteRepository restaurantes, MealRepository meals,
-            ConsultaMealService consultas, PublicacaoIdempotenteRepository idempotencias, SeguimentoRepository seguimentos,
+            ConsultaMealService consultas, MontadorCardMeal cards, PublicacaoIdempotenteRepository idempotencias, SeguimentoRepository seguimentos,
             FotoTransacionalService fotoTransacional, FotoService fotoService,
             JambuProperties config, Clock clock, JsonMapper json, Validator validator) {
         this.usuarios = usuarios;
         this.restaurantes = restaurantes;
         this.meals = meals;
         this.consultas = consultas;
+        this.cards = cards;
         this.idempotencias = idempotencias;
         this.seguimentos = seguimentos;
         this.fotoTransacional = fotoTransacional;
@@ -66,7 +68,7 @@ public class MealService {
             if (resultado.getExcluidaEm() != null)
                 throw new RegraNegocioException(org.springframework.http.HttpStatus.CONFLICT, "meal_excluida",
                         "Esta publicação já foi excluída.");
-            return consultas.consultar(resultado.getId());
+            return consultas.consultar(autorId, resultado.getId());
         }
         var restaurante = restaurantes.buscarParaSelecao(request.restauranteId()).orElseThrow(RegraNegocioException::inexistente);
         restaurante.exigirSelecionavel();
@@ -74,8 +76,8 @@ public class MealService {
         var agora = clock.instant().truncatedTo(ChronoUnit.MICROS);
         var data = request.dataRefeicao() == null ? agora.atZone(FUSO).toLocalDate() : request.dataRefeicao();
         var meal = meals.saveAndFlush(new Meal(autor, restaurante, request, agora, data));
-        var fotos = fotoTransacional.definirFotosDaMeal(autorId, meal, request.fotoIds());
-        var resposta = MealResponse.de(meal, fotos.publicas());
+        fotoTransacional.definirFotosDaMeal(autorId, meal, request.fotoIds());
+        var resposta = cards.montar(autorId, List.of(meal)).getFirst();
         idempotencias.save(new PublicacaoIdempotente(autor, meal, chave, hash, agora));
         return resposta;
     }
@@ -91,7 +93,7 @@ public class MealService {
         var fotos = fotoTransacional.definirFotosDaMeal(autorId, meal, request.fotoIds());
         meals.flush();
         agendarLimpezaPosCommit(fotos.removidas());
-        return MealResponse.de(meal, fotos.publicas());
+        return cards.montar(autorId, List.of(meal)).getFirst();
     }
     @Transactional
     public void excluir(UUID autorId, UUID id) {
