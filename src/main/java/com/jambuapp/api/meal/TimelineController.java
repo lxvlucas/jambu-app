@@ -12,6 +12,6 @@ public class TimelineController {
     @GetMapping
     public PaginaCursor<MealResponse> listar(@AuthenticationPrincipal UsuarioAutenticado principal,
             @RequestParam(required = false) String cursor, @RequestParam(defaultValue = "20") int limite) {
-        return meals.listar(null, null, principal.usuarioId(), cursor, limite);
+        return meals.listar(principal.usuarioId(), null, null, principal.usuarioId(), cursor, limite);
     }
 }

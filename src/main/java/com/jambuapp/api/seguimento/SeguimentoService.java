@@ -1,7 +1,7 @@
 package com.jambuapp.api.seguimento;
 
 import java.time.Clock;
-import java.util.UUID;
+import java.util.*;
 import com.jambuapp.api.comum.*;
 import com.jambuapp.api.usuario.*;
 import org.springframework.stereotype.Service;
@@ -16,6 +16,12 @@ public class SeguimentoService {
         this.usuarios = usuarios;
         this.seguimentos = seguimentos;
         this.clock = clock;
+    }
+    /** Quais dos candidatos o seguidor segue, numa consulta só (card de Meal em lote). */
+    @Transactional(readOnly = true)
+    public Set<UUID> seguidosEntre(UUID seguidor, Collection<UUID> candidatos) {
+        if (candidatos.isEmpty()) return Set.of();
+        return seguimentos.seguidosEntre(seguidor, candidatos);
     }
     @Transactional
     public void seguir(UUID seguidorId, UUID seguidoId) {

@@ -21,7 +21,9 @@ public class MealController {
         return ResponseEntity.created(URI.create("/api/meals/" + resposta.id())).body(resposta);
     }
     @GetMapping("/{id}")
-    public MealResponse consultar(@PathVariable UUID id) { return consultas.consultar(id); }
+    public MealResponse consultar(@AuthenticationPrincipal UsuarioAutenticado principal, @PathVariable UUID id) {
+        return consultas.consultar(principal.usuarioId(), id);
+    }
     @PutMapping("/{id}")
     public MealResponse editar(@AuthenticationPrincipal UsuarioAutenticado principal, @PathVariable UUID id,
             @Valid @RequestBody MealRequest request) { return meals.editar(principal.usuarioId(), id, request); }
