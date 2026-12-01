@@ -27,7 +27,8 @@ import org.springframework.core.type.filter.AssignableTypeFilter;
  * <p>Regra de obrigatórios e nulos, para o app gerar tipos exatos a partir de records:
  * <ul>
  *   <li>Resposta: todo campo é obrigatório (o Jackson sempre o escreve); campo {@code @Nullable} aceita {@code null}.
- *       Record com {@code @JsonInclude(NON_NULL)} omite o campo nulo: nesse caso nada é obrigatório.</li>
+ *       Record com {@code @JsonInclude(NON_NULL)} omite o campo nulo: o {@code @Nullable} fica opcional (sem
+ *       {@code null}) e o resto continua obrigatório.</li>
  *   <li>Pedido (nome termina em {@code Request}): obrigatório só o que tem {@code @NotNull}, {@code @NotBlank} ou
  *       {@code @NotEmpty}.</li>
  * </ul>
@@ -72,10 +73,13 @@ class ContratoOpenApiConfig {
             if (propriedade == null) continue;
             if (pedido) {
                 if (exigido(tipo, nome)) obrigatorios.add(nome);
-            } else if (!omiteNulos) {
-                obrigatorios.add(nome);
-                if (componente.getAnnotatedType().isAnnotationPresent(Nullable.class))
+            } else {
+                boolean anulavel = componente.getAnnotatedType().isAnnotationPresent(Nullable.class);
+                if (!anulavel) obrigatorios.add(nome);
+                else if (!omiteNulos) {
+                    obrigatorios.add(nome);
                     propriedades.put(nome, aceitandoNulo(propriedade));
+                }
             }
         }
         schema.setRequired(obrigatorios.isEmpty() ? null : obrigatorios);
