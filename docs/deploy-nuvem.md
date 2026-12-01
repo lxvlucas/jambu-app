@@ -19,6 +19,12 @@ A imagem já define `SPRING_PROFILES_ACTIVE=prod`, `JAMBU_BIND_ADDRESS=0.0.0.0` 
 | --- | --- |
 | `PORT` | Informada pela plataforma (Render: automática; Fly.io: `internal_port` do `fly.toml`) |
 | `JAMBU_DB_URL`, `JAMBU_DB_USER`, `JAMBU_DB_PASSWORD` | **Obrigatórias** |
+| `JAMBU_DB_POOL_MAXIMO` | Opcional; conexões no pool (padrão 3) |
+| `JAMBU_DB_POOL_MINIMO_OCIOSO` | Opcional; conexões ociosas mantidas (padrão 0, para o banco poder hibernar) |
+| `JAMBU_DB_POOL_OCIOSO` | Opcional; tempo até soltar uma conexão ociosa (padrão `60s`) |
+| `JAMBU_DB_POOL_VIDA_MAXIMA` | Opcional; vida máxima da conexão (padrão `4m`, abaixo do corte por ociosidade do provedor) |
+| `JAMBU_DB_POOL_KEEPALIVE` | Opcional; teste periódico da conexão (padrão `2m`; menor que a vida máxima) |
+| `JAMBU_DB_POOL_TIMEOUT_CONEXAO` | Opcional; espera por conexão (padrão `45s`, cobre o banco acordando) |
 | `JAMBU_AUTH_CHAVE_REPETICAO` | **Obrigatória**; 32 bytes em Base64, igual em todas as instâncias |
 | `JAMBU_AUTH_ORIGEM_WEB` | **Obrigatória**; origem HTTPS exata do app web |
 | `JAMBU_AUTH_COOKIE_SEGURO` | Precisa ser `true` (padrão) |
@@ -31,6 +37,14 @@ A imagem já define `SPRING_PROFILES_ACTIVE=prod`, `JAMBU_BIND_ADDRESS=0.0.0.0` 
 No perfil `prod`, a `VerificacaoProducao` recusa o boot, antes de abrir o banco, se
 faltar uma variável obrigatória ou se cookie seguro/proxy confiável estiverem desligados.
 A mensagem cita só os nomes das variáveis.
+
+## Pool de conexões (banco que hiberna)
+
+O perfil `prod` configura o Hikari para um PostgreSQL gerenciado que corta conexões ociosas e
+suspende o banco sem tráfego (ex.: Neon, ~5 min). Com `minimum-idle=0`, o pool esvazia depois
+de `idle-timeout` e o banco pode dormir; o primeiro acesso seguinte espera até
+`connection-timeout` enquanto ele acorda. Se o provedor cortar antes de 5 min, reduza
+`JAMBU_DB_POOL_VIDA_MAXIMA` (e o keepalive junto, que precisa ser menor).
 
 ## IP do cliente atrás do proxy
 
