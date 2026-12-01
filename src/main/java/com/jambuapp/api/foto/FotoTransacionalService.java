@@ -87,18 +87,9 @@ public class FotoTransacionalService {
      * lista são removidas. Devolve as aprovadas, na ordem, e as removidas, para apagar os arquivos após o commit.
      */
     @Transactional
-    public ResultadoFotosMeal definirFotosDaMeal(UUID autorId, Meal meal, List<UUID> fotoIds) {
+    public List<FotoSubstituida> definirFotosDaMeal(UUID autorId, Meal meal, List<UUID> fotoIds) {
         Instant agora = agora();
-        Instant limiteSolta = agora.minus(PRAZO_FOTO_SOLTA);
-        Map<UUID, FotoMeal> travadas = new HashMap<>();
-        for (var foto : fotosMeal.buscarParaVincular(fotoIds, meal.getId())) travadas.put(foto.getId(), foto);
-        for (UUID id : fotoIds) {
-            var foto = travadas.get(id);
-            boolean valida = foto != null && foto.getAutor().getId().equals(autorId) && foto.isAtual()
-                    && foto.getStatus() != StatusModeracaoFoto.REJEITADA
-                    && (foto.getMeal() == null ? foto.getCriadaEm().isAfter(limiteSolta) : foto.getMeal().getId().equals(meal.getId()));
-            if (!valida) throw RegraNegocioException.invalido(FOTO_INVALIDA);
-        }
+        var travadas = validarFotosDaMeal(autorId, meal.getId(), fotoIds);
         List<FotoSubstituida> removidas = new ArrayList<>();
         for (var foto : travadas.values()) {
             if (foto.getMeal() != null && !fotoIds.contains(foto.getId())) {
@@ -107,14 +98,28 @@ public class FotoTransacionalService {
                 removidas.add(new FotoSubstituida(foto.getId(), foto.getChaveArquivo(), foto.getChaveMiniatura()));
             }
         }
-        List<FotoPublicaResponse> publicas = new ArrayList<>();
-        for (int i = 0; i < fotoIds.size(); i++) {
-            var foto = travadas.get(fotoIds.get(i));
-            foto.vincular(meal, i + 1);
-            var publica = FotoPublicaResponse.de(foto);
-            if (publica != null) publicas.add(publica);
+        for (int i = 0; i < fotoIds.size(); i++) travadas.get(fotoIds.get(i)).vincular(meal, i + 1);
+        return List.copyOf(removidas);
+    }
+
+    /**
+     * Trava e confere as fotos antes de qualquer escrita (mealId nulo na publicação). Chamar antes de gravar os
+     * pratos: um fotoId inexistente daria erro de chave estrangeira (500) em vez da recusa única, e revelaria
+     * se a foto existe.
+     */
+    @Transactional
+    public Map<UUID, FotoMeal> validarFotosDaMeal(UUID autorId, UUID mealId, List<UUID> fotoIds) {
+        Instant limiteSolta = agora().minus(PRAZO_FOTO_SOLTA);
+        Map<UUID, FotoMeal> travadas = new HashMap<>();
+        for (var foto : fotosMeal.buscarParaVincular(fotoIds, mealId)) travadas.put(foto.getId(), foto);
+        for (UUID id : fotoIds) {
+            var foto = travadas.get(id);
+            boolean valida = foto != null && foto.getAutor().getId().equals(autorId) && foto.isAtual()
+                    && foto.getStatus() != StatusModeracaoFoto.REJEITADA
+                    && (foto.getMeal() == null ? foto.getCriadaEm().isAfter(limiteSolta) : foto.getMeal().getId().equals(mealId));
+            if (!valida) throw RegraNegocioException.invalido(FOTO_INVALIDA);
         }
-        return new ResultadoFotosMeal(List.copyOf(publicas), List.copyOf(removidas));
+        return travadas;
     }
 
     /** Post excluído: todas as fotos dele são removidas. */
@@ -140,15 +145,12 @@ public class FotoTransacionalService {
         return mapa;
     }
 
-    /** Fotos aprovadas de cada post, na ordem; post sem foto aprovada não aparece no mapa. */
+    /** Fotos de prato aprovadas e atuais, por id, numa consulta só; pendente, reprovada ou removida fica fora do mapa. */
     @Transactional(readOnly = true)
-    public Map<UUID, List<FotoPublicaResponse>> aprovadasPorMeal(Collection<UUID> mealIds) {
-        if (mealIds.isEmpty()) return Map.of();
-        Map<UUID, List<FotoPublicaResponse>> mapa = new HashMap<>();
-        for (var foto : fotosMeal.buscarAprovadasPorMeals(mealIds)) {
-            var publica = FotoPublicaResponse.de(foto);
-            if (publica != null) mapa.computeIfAbsent(foto.getMeal().getId(), id -> new ArrayList<>()).add(publica);
-        }
+    public Map<UUID, FotoPublicaResponse> aprovadasPorId(Collection<UUID> fotoIds) {
+        if (fotoIds.isEmpty()) return Map.of();
+        Map<UUID, FotoPublicaResponse> mapa = new HashMap<>();
+        for (var foto : fotosMeal.buscarAprovadasPorIds(fotoIds)) mapa.put(foto.getId(), FotoPublicaResponse.de(foto));
         return mapa;
     }
 
@@ -260,5 +262,4 @@ public class FotoTransacionalService {
 
     public record FotoSubstituida(UUID fotoId, String chaveArquivo, String chaveMiniatura) {}
     public record ResultadoPersistenciaUpload(FotoResponse resposta, UUID tarefaId, List<FotoSubstituida> substituidas) {}
-    public record ResultadoFotosMeal(List<FotoPublicaResponse> publicas, List<FotoSubstituida> removidas) {}
 }

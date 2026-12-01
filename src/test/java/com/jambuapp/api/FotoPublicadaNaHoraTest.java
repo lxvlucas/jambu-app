@@ -52,9 +52,9 @@ class FotoPublicadaNaHoraTest {
         UUID lugar = cadastros.cadastrar(autor, UUID.randomUUID().toString(), new CadastroRestauranteRequest(
                 "Lugar na hora " + UUID.randomUUID(), -2.53, -44.30, CategoriaRestaurante.RESTAURANTE, null, null, Set.of())).restaurante().id();
         var meal = meals.publicar(autor, UUID.randomUUID().toString(), new MealRequest(lugar,
-                List.of(new DishRequest(null, "Prato", new BigDecimal("4.5"))), List.of(fotoPost.id()), null, true, null, null, null));
-        assertThat(meal.fotos()).extracting(FotoPublicaResponse::id).containsExactly(fotoPost.id());
-        assertThat(consultas.consultar(leitor, meal.id()).fotos()).extracting(FotoPublicaResponse::id).containsExactly(fotoPost.id());
+                List.of(new DishRequest(null, "Prato", new BigDecimal("4.5"), fotoPost.id())), null, true, null, null, null));
+        assertThat(meal.dishes().getFirst().foto().id()).isEqualTo(fotoPost.id());
+        assertThat(consultas.consultar(leitor, meal.id()).dishes().getFirst().foto().id()).isEqualTo(fotoPost.id());
         assertThat(conteudo(fotoPost.id(), leitor)).isEqualTo(200);
         // A foto de perfil também (RN-71: a moderação do MVP é reativa).
         var fotoPerfil = fotos.enviarPerfilBytes(autor, jpeg);

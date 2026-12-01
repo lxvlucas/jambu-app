@@ -75,8 +75,9 @@ public class MealService {
         // PostgreSQL armazena microssegundos. A resposta e o cursor usam a mesma precisão.
         var agora = clock.instant().truncatedTo(ChronoUnit.MICROS);
         var data = request.dataRefeicao() == null ? agora.atZone(FUSO).toLocalDate() : request.dataRefeicao();
+        fotoTransacional.validarFotosDaMeal(autorId, null, fotosDosPratos(request));
         var meal = meals.saveAndFlush(new Meal(autor, restaurante, request, agora, data));
-        fotoTransacional.definirFotosDaMeal(autorId, meal, request.fotoIds());
+        fotoTransacional.definirFotosDaMeal(autorId, meal, fotosDosPratos(request));
         var resposta = cards.montar(autorId, List.of(meal)).getFirst();
         idempotencias.save(new PublicacaoIdempotente(autor, meal, chave, hash, agora));
         return resposta;
@@ -89,10 +90,11 @@ public class MealService {
         // Edição histórica preservada; trocar de restaurante exige um local selecionável.
         if (!meal.getRestaurante().getId().equals(restaurante.getId())) restaurante.exigirSelecionavel();
         var data = request.dataRefeicao() == null ? meal.getDataRefeicao() : request.dataRefeicao();
+        fotoTransacional.validarFotosDaMeal(autorId, meal.getId(), fotosDosPratos(request));
         meal.editar(restaurante, request, clock.instant().truncatedTo(ChronoUnit.MICROS), data);
-        var fotos = fotoTransacional.definirFotosDaMeal(autorId, meal, request.fotoIds());
+        var removidas = fotoTransacional.definirFotosDaMeal(autorId, meal, fotosDosPratos(request));
         meals.flush();
-        agendarLimpezaPosCommit(fotos.removidas());
+        agendarLimpezaPosCommit(removidas);
         return cards.montar(autorId, List.of(meal)).getFirst();
     }
     @Transactional
@@ -130,12 +132,17 @@ public class MealService {
         if (!meal.getAutor().getId().equals(autorId)) throw RegraNegocioException.proibido();
         return meal;
     }
+    /** As fotos do post são as dos pratos, na ordem dos pratos (a 1ª é a capa). */
+    private static List<UUID> fotosDosPratos(MealRequest request) {
+        return request.dishes().stream().map(DishRequest::fotoId).toList();
+    }
     private MealRequest normalizar(MealRequest request) {
         if (request == null || !validator.validate(request).isEmpty())
             throw RegraNegocioException.invalido("Dados da Meal inválidos.");
         if (request.dishes().size() > config.limiteDishes()) throw RegraNegocioException.invalido("Quantidade de Dishes excede o limite.");
-        if (new HashSet<>(request.fotoIds()).size() != request.fotoIds().size())
-            throw RegraNegocioException.invalido("A mesma foto não pode entrar duas vezes no post.");
+        var fotos = fotosDosPratos(request);
+        if (new HashSet<>(fotos).size() != fotos.size())
+            throw RegraNegocioException.invalido("Use uma foto diferente em cada prato.");
         if (request.review() != null && request.review().length() > config.limiteReview())
             throw RegraNegocioException.invalido("Review excede o limite de caracteres.");
         request.dishes().forEach(d -> Dish.validarNota(d.nota()));
@@ -144,7 +151,7 @@ public class MealService {
         String review = request.review() == null || request.review().isBlank() ? null : request.review().strip();
         return new MealRequest(request.restauranteId(), request.dishes().stream()
                 .map(d -> new DishRequest(d.id(), d.nome().strip(), d.nota().setScale(1), d.comeriaNovamente(),
-                        d.preco() == null ? null : d.preco().setScale(2, java.math.RoundingMode.HALF_UP))).toList(),
-                request.fotoIds(), review, request.comeriaNovamente(), request.modalidade(), request.dataRefeicao(), request.versao());
+                        d.preco() == null ? null : d.preco().setScale(2, java.math.RoundingMode.HALF_UP), d.fotoId())).toList(),
+                review, request.comeriaNovamente(), request.modalidade(), request.dataRefeicao(), request.versao());
     }
 }

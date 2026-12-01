@@ -24,7 +24,8 @@ mais celular. O celular nunca foi exibido nem usado para login.
 
 ## Contrato
 
-- `POST /api/auth/cadastro`: `{ username, email, nome, senha }`; `celular` deixa de ser lido.
+- `POST /api/auth/cadastro`: `{ username, email, nome, senha }`; `celular` enviado dá 400 (a API recusa campos
+  desconhecidos).
 - `PUT /api/usuarios/me`: `{ username, email, nome, bio? }`.
 - `ContaResponse`: `{ id, username, email, nome, bio }`; o perfil público, o card (autor), os comentários, os
   seguidores e a busca passam a trazer `nome`.

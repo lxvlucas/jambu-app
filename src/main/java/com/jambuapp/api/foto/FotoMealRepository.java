@@ -23,10 +23,8 @@ public interface FotoMealRepository extends JpaRepository<FotoMeal, UUID> {
     List<FotoMeal> buscarDaMealParaAtualizacao(UUID mealId);
 
     @Query("""
-            select f from FotoMeal f join fetch f.meal m
-            where m.id in :mealIds and m.excluidaEm is null and f.atual = true
-              and f.status = com.jambuapp.api.foto.StatusModeracaoFoto.APROVADA
-            order by f.ordem
+            select f from FotoMeal f
+            where f.id in :ids and f.atual = true and f.status = com.jambuapp.api.foto.StatusModeracaoFoto.APROVADA
             """)
-    List<FotoMeal> buscarAprovadasPorMeals(Collection<UUID> mealIds);
+    List<FotoMeal> buscarAprovadasPorIds(Collection<UUID> ids);
 }
