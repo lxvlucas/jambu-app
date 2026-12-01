@@ -244,9 +244,9 @@ class JambuApiApplicationTests {
     }
 
     @Test
-    void feedTemAbasParaVoceESeguindoSemOsPropriosPosts() throws Exception {
-        // T19 (RN-30 a RN-32, AC10, F1, F2): "Para você" mostra todos os outros; "Seguindo", só quem eu sigo;
-        // nenhuma aba mostra os meus posts.
+    void feedTemAbasParaVoceComOsPropriosPostsESeguindoSoDeQuemEuSigo() throws Exception {
+        // T19 (RN-30, RN-31, AC10, F1, F2): "Seguindo" mostra só quem eu sigo. Decisão 3 (01/12, revê a RN-32):
+        // "Para você" mostra todos, inclusive os meus posts.
         var eu = conta();
         var seguido = conta();
         var outro = conta();
@@ -266,7 +266,7 @@ class JambuApiApplicationTests {
         assertThat(http("GET", "/api/feed?aba=TODOS", token, null, null).statusCode()).isEqualTo(400);
         assertThat(http("GET", "/api/feed?aba=PARA_VOCE&limite=999", token, null, null).statusCode()).isEqualTo(400);
         var paraVoce = feedCompleto(token, "PARA_VOCE");
-        assertThat(paraVoce).contains(doSeguido.id(), doOutro.id()).doesNotContain(meu.id());
+        assertThat(paraVoce).contains(doSeguido.id(), doOutro.id(), meu.id());
         assertThat(paraVoce).doesNotHaveDuplicates();
         assertThat(feedCompleto(token, "SEGUINDO")).containsExactly(doSeguido.id());
         // Quem não segue ninguém recebe a aba vazia; o app mostra "Siga pessoas para ver os posts delas aqui".
@@ -664,6 +664,66 @@ class JambuApiApplicationTests {
         var resposta = http("POST", "/api/meals", token, json.writeValueAsString(pedidoPorPrato(null, List.of(prato(null, "Um", "4", fotos.get(1))))), "cn-sem");
         assertThat(resposta.statusCode()).isEqualTo(201);
         assertThat(resposta.body()).doesNotContain("comeriaNovamente");
+    }
+
+    @Test
+    void fotoAprovadaEPublicaComCacheESemBearer() throws Exception {
+        // Decisão 9 (01/12): a foto aprovada é pública pelo id (UUID), com cache de 6 h; o <Image> do app carrega sem token.
+        var autor = conta();
+        String token = auth.login(new LoginRequest(autor.username(), SENHA)).token();
+        UUID fotoPost = fotosAprovadas(autor.id(), 1).getFirst();
+        assertThat(http("POST", "/api/meals", token, json.writeValueAsString(pedidoPorPrato(null,
+                List.of(prato(null, "Prato", "4", fotoPost)))), "publica").statusCode()).isEqualTo(201);
+        UUID fotoPerfil = fotoService.enviarPerfilBytes(autor.id(), JPEG_TESTE).id();
+        processadorModeracao.processarLote();
+        for (String caminho : List.of("/api/fotos/" + fotoPost + "/conteudo", "/api/fotos/" + fotoPost + "/miniatura",
+                "/api/fotos/" + fotoPost + "/conteudo?miniatura=true", "/api/fotos/" + fotoPerfil + "/conteudo")) {
+            var resposta = httpBytes(caminho, null);
+            assertThat(resposta.statusCode()).as(caminho).isEqualTo(200);
+            assertThat(resposta.headers().firstValue("Content-Type")).hasValue("image/jpeg");
+            assertThat(resposta.headers().firstValue("X-Content-Type-Options")).hasValue("nosniff");
+            assertThat(cacheControl(resposta)).as(caminho).containsExactlyInAnyOrder("public", "max-age=21600");
+        }
+        // Token vencido ou inválido junto (o app pode mandar sem querer) não atrapalha a imagem pública.
+        assertThat(httpBytes("/api/fotos/" + fotoPost + "/conteudo", "token-vencido").statusCode()).isEqualTo(200);
+    }
+
+    @Test
+    void fotoNaoAprovadaDa404ComOuSemToken() throws Exception {
+        // Pendente, solta (aprovada, mas fora de post), removida ou inexistente: o mesmo 404, nunca 401.
+        var autor = conta();
+        String token = auth.login(new LoginRequest(autor.username(), SENHA)).token();
+        var aprovadas = fotosAprovadas(autor.id(), 3);
+        UUID pendente = foto(autor.id());
+        var criado = json.readTree(http("POST", "/api/meals", token, json.writeValueAsString(pedidoPorPrato(null,
+                List.of(prato(null, "Um", "4", aprovadas.get(0)), prato(null, "Dois", "4", pendente)))), "nao-aprovada").body());
+        UUID solta = aprovadas.get(2);
+        // Trocar a foto do 1º prato remove a antiga.
+        var edicao = pedidoPorPrato(criado.path("versao").asLong(), List.of(
+                prato(UUID.fromString(criado.path("dishes").get(0).path("id").asString()), "Um", "4", aprovadas.get(1)),
+                prato(UUID.fromString(criado.path("dishes").get(1).path("id").asString()), "Dois", "4", pendente)));
+        assertThat(http("PUT", "/api/meals/" + criado.path("id").asString(), token, json.writeValueAsString(edicao), null).statusCode())
+                .isEqualTo(200);
+        UUID removida = aprovadas.get(0);
+        for (UUID foto : List.of(pendente, solta, removida, UUID.randomUUID()))
+            for (String quem : java.util.Arrays.asList(null, token)) {
+                assertThat(httpBytes("/api/fotos/" + foto + "/conteudo", quem).statusCode()).as(foto + " token=" + (quem != null)).isEqualTo(404);
+                assertThat(httpBytes("/api/fotos/" + foto + "/miniatura", quem).statusCode()).isEqualTo(404);
+            }
+        assertThat(httpBytes("/api/fotos/" + aprovadas.get(1) + "/conteudo", null).statusCode()).isEqualTo(200);
+    }
+
+    @Test
+    void rotasDeFotoQueNaoSaoConteudoContinuamProtegidas() throws Exception {
+        var autor = conta();
+        UUID foto = fotosAprovadas(autor.id(), 1).getFirst();
+        assertThat(http("GET", "/api/fotos/" + foto, null, null, null).statusCode()).isEqualTo(401);
+        assertThat(http("GET", "/api/fotos/" + foto + "/status", null, null, null).statusCode()).isEqualTo(401);
+        assertThat(httpBytes("/api/moderacao/fotos/" + foto + "/conteudo", null).statusCode()).isEqualTo(401);
+        assertThat(http("DELETE", "/api/fotos/" + foto, null, null, null).statusCode()).isEqualTo(401);
+        assertThat(httpMultipart("/api/fotos", null, JPEG_TESTE).statusCode()).isEqualTo(401);
+        String token = auth.login(new LoginRequest(autor.username(), SENHA)).token();
+        assertThat(http("GET", "/api/fotos/" + foto, token, null, null).headers().firstValue("Cache-Control")).hasValue("no-store");
     }
 
     @Test
@@ -1135,10 +1195,10 @@ class JambuApiApplicationTests {
         var leituraConteudo = httpBytes("/api/fotos/" + fotoPostId + "/conteudo", tokenLeitor);
         assertThat(leituraConteudo.statusCode()).isEqualTo(200);
         assertThat(leituraConteudo.headers().firstValue("Content-Type")).hasValue("image/jpeg");
-        assertThat(leituraConteudo.headers().firstValue("Cache-Control")).hasValue("no-store");
+        assertThat(cacheControl(leituraConteudo)).containsExactlyInAnyOrder("public", "max-age=21600");
         assertThat(leituraConteudo.body().length).isGreaterThan(100);
         assertThat(httpBytes("/api/fotos/" + fotoPostId + "/miniatura", tokenLeitor).statusCode()).isEqualTo(200);
-        assertThat(httpBytes("/api/fotos/" + fotoPostId + "/conteudo", null).statusCode()).isEqualTo(401);
+        assertThat(httpBytes("/api/fotos/" + fotoPostId + "/conteudo", null).statusCode()).isEqualTo(200);
 
         // Trocar a foto na edição: a nova nasce PENDENTE e a anterior é removida, com os arquivos.
         String chaveAntiga = jdbc.queryForObject("select chave_arquivo from fotos where id = ?", String.class, fotoPostId);
@@ -1524,6 +1584,11 @@ class JambuApiApplicationTests {
         prato.put("nota", new BigDecimal(nota));
         if (fotoId != null) prato.put("fotoId", fotoId);
         return prato;
+    }
+    /** Diretivas do Cache-Control, sem depender da ordem nem dos espaços. */
+    private static List<String> cacheControl(HttpResponse<?> resposta) {
+        return Arrays.stream(resposta.headers().firstValue("Cache-Control").orElse("").split(",")).map(String::trim)
+                .filter(d -> !d.isEmpty()).toList();
     }
     /** Item de uma lista paginada (perfil, restaurante) pelo id da Meal, na primeira página. */
     private tools.jackson.databind.JsonNode itemDaLista(String caminho, String token, UUID mealId) throws Exception {

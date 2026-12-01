@@ -35,8 +35,8 @@ campos desconhecidos são rejeitados no cadastro e na atualização.
 | `DELETE /api/usuarios/me/foto` | 204, remove foto de perfil atual |
 | `POST /api/fotos` | 201, multipart `arquivo`; foto de prato (V21), solta até entrar numa Meal pelo `fotoId` do prato; some em 24 h se não for usada |
 | `GET /api/fotos/{fotoId}` | Estado da foto (apenas autor ou moderador) |
-| `GET /api/fotos/{fotoId}/conteudo` | Binário `image/jpeg` da foto aprovada (`404` se não aprovada) |
-| `GET /api/fotos/{fotoId}/miniatura` | Binário `image/jpeg` 360×480 da foto aprovada (`404` se não aprovada) |
+| `GET /api/fotos/{fotoId}/conteudo` | **Público** (sem Bearer): binário `image/jpeg` da foto aprovada, com `Cache-Control: public, max-age=21600`; `404` se não aprovada, solta ou removida |
+| `GET /api/fotos/{fotoId}/miniatura` | **Público** (sem Bearer): binário `image/jpeg` 360×480 da foto aprovada, com o mesmo cache; `404` como acima |
 | `POST /api/fotos/{fotoId}/contestacao` | Autor contesta foto `REJEITADA`, encaminhando para `EM_REVISAO` |
 | `DELETE /api/fotos/{fotoId}` | 204, autor remove a própria foto |
 | `GET /api/moderacao/fotos` | Lista paginada de fotos para moderadores configurados (UUIDs em `JAMBU_MODERADORES_FOTOS`; o nome de usuário não conta) |
@@ -84,9 +84,8 @@ post (RN-34); outra conta recebe 403 `acesso_negado`, inclusive depois de exclu�
 exclusão devolve 204. Comentário de outro post ou inexistente: 404. O comentário excluído sai da
 lista e fica marcado no banco (`excluido_em`).
 
-**Feed (T19).** `GET /api/feed?aba=PARA_VOCE&cursor=&limite=20`: `PARA_VOCE` traz os posts de todos os
-outros usuários; `SEGUINDO`, só de quem a pessoa segue. **Nenhuma aba traz os próprios posts**, que
-ficam no perfil. Mesma ordem, cursor e limite da timeline. Cada item é o **card único de Meal** (abaixo),
+**Feed (T19).** `GET /api/feed?aba=PARA_VOCE&cursor=&limite=20`: `PARA_VOCE` traz os posts de todos,
+**inclusive os de quem lê** (decisão 3 de 01/12, revê a RN-32); `SEGUINDO`, só de quem a pessoa segue. Mesma ordem, cursor e limite da timeline. Cada item é o **card único de Meal** (abaixo),
 sem envelope. `SEGUINDO` vazio volta
 `{ "itens": [], "proximoCursor": null }`, e o app mostra "Siga pessoas para ver os posts delas aqui".
 `aba` ausente ou fora das duas: 400 `requisicao_invalida`.
@@ -380,3 +379,10 @@ retentativa com backoff e, ao atingir o limite de tentativas, encaminham para `E
 rascunho guarda as fotos no aparelho) e recebe o `id`. Até entrar numa Meal, a foto fica **solta**: só o
 autor consulta o estado em `/api/fotos/{id}`, `/conteudo` e `/miniatura` dão 404, e ela passa pela mesma
 moderação. Foto solta com mais de 24 h é removida, com os arquivos, pelo agendador da limpeza.
+
+**Foto aprovada é pública (decisão 9 de 01/12).** `/conteudo` e `/miniatura` respondem **sem Bearer** quando a
+foto está aprovada e num post (ou é a foto de perfil atual), com `Cache-Control: public, max-age=21600` (6 h,
+`JAMBU_FOTOS_CACHE_PUBLICO`). O id é um UUID, e o JPEG é regravado sem metadados. Pendente, reprovada, solta,
+removida ou inexistente: o mesmo 404, com ou sem token (nem o dono vê a pendente pela API: o app usa o arquivo
+local). Um Bearer vencido mandado junto é ignorado nessas duas rotas. Uma foto removida pela moderação pode
+continuar no cache de quem já a baixou por até 6 h. As demais rotas de foto continuam exigindo Bearer e `no-store`.
