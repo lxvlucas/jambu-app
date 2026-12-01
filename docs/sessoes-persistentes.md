@@ -117,7 +117,7 @@ guarda tokens somente como hashes, exceto a resposta cifrada temporária descrit
 | POST /api/auth/reautenticar | Recebe senha; confirma identidade por 10 minutos |
 
 Trocar e-mail por PUT /api/usuarios/me exige autenticação recente. Mudar somente
-username/celular preserva o fluxo existente. Recuperação e troca de senha não foram
+username, nome ou bio preserva o fluxo existente. Recuperação e troca de senha não foram
 criadas neste recorte; quando existirem deverão integrar a revogação de sessões.
 
 401 `acesso_expirado` permite renovar. 401 `acesso_invalido` permite ao cliente tentar

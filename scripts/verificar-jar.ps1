@@ -55,7 +55,7 @@ try {
     $base = Iniciar-ApiTeste 'primeira-inicializacao'
     $nome = 'smoke_' + [Guid]::NewGuid().ToString('N').Substring(0, 8)
     $senha = [Guid]::NewGuid().ToString('N')
-    $cadastro = @{ username=$nome; email="$nome@example.test"; celular='98999999999'; senha=$senha } | ConvertTo-Json
+    $cadastro = @{ username=$nome; email="$nome@example.test"; nome='Pessoa do smoke'; senha=$senha } | ConvertTo-Json
     $null = Invoke-RestMethod "$base/api/auth/cadastro" -Method Post -ContentType 'application/json' -Body $cadastro
     $login = @{ identificador=$nome; senha=$senha } | ConvertTo-Json
     $sessao = Invoke-RestMethod "$base/api/auth/login" -Method Post -ContentType 'application/json' -Body $login

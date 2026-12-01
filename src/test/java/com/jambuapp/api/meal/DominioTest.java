@@ -38,7 +38,7 @@ class DominioTest {
     private Meal meal(String... notas) {
         var dishes = Arrays.stream(notas).map(n -> new DishRequest(null, "Prato", new BigDecimal(n))).toList();
         var request = new MealRequest(UUID.randomUUID(), dishes, List.of(), null, true, null, null, null);
-        return new Meal(new Usuario("teste", "a@example.test", "98999999999", "hash", Instant.now()),
+        return new Meal(new Usuario("teste", "a@example.test", "Pessoa de teste", "hash", Instant.now()),
                 Restaurante.doPlaces("teste", Instant.now()), request, Instant.now(), LocalDate.now());
     }
 }
