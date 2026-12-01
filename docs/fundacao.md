@@ -30,15 +30,20 @@ Médias são derivadas e não criam valores duplicados sujeitos a inconsistênci
 ## Concorrência
 
 Nova publicação bloqueia o autor com lock pessimista, consulta idempotência,
-valida o restaurante, consome cota, persiste Meal/Dishes e grava o snapshot da
-resposta na mesma transação. A primeira cota do dia também é protegida pelo lock.
+valida o restaurante, consome cota, persiste Meal/Dishes e grava o registro de
+idempotência (chave, hash e `resultado_id`) na mesma transação. A primeira cota do dia também é protegida pelo lock.
 Falha desfaz o conjunto. Sessões e registros de idempotência são compartilhados
 entre instâncias por PostgreSQL.
 
 Edição usa `@Version` e versão enviada pelo cliente. IDs de Dishes são reconciliados
 preservando identidade e ordem. A Meal recebe uma marca de edição mesmo se somente
-um Dish for alterado. Repetição de publicação usa o snapshot original, sem reconstruir
-a resposta com dados modificados depois. Exclusão é lógica e não reduz cota.
+um Dish for alterado. Repetição de publicação remonta a resposta pelo `resultado_id`, com
+o estado atual da Meal (desde o P1-5; até a V18 devolvia um snapshot em JSON). Meal excluída:
+409 `meal_excluida`. Exclusão é lógica e não reduz cota.
+
+A V19 remove a coluna `resposta_json` (`DROP COLUMN`). Não há perda: a resposta é derivada da
+Meal referenciada por `resultado_id`. Antes de aplicar em banco com dados (Neon), faça backup
+(`pg_dump` do banco ou ao menos da tabela `publicacoes_idempotentes`).
 
 ## Ameaças tratadas e evidências esperadas
 

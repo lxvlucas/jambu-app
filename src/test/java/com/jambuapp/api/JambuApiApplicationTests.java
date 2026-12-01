@@ -115,11 +115,19 @@ class JambuApiApplicationTests {
         assertThat(original.dataRefeicao()).isEqualTo(LocalDate.of(2026, 10, 19));
         var editado = editar(original, restaurante, "0.5");
         meals.editar(autor.id(), original.id(), editado);
-        assertThat(meals.publicar(autor.id(), "rede-instavel", pedido)).isEqualTo(original);
+        // P1-5: a repetição remonta a Meal pelo resultado_id, então devolve o estado atual (sem snapshot).
+        var repetida = meals.publicar(autor.id(), "rede-instavel", pedido);
+        assertThat(repetida.id()).isEqualTo(original.id());
+        assertThat(repetida.notaOverall()).isEqualByComparingTo("0.5");
+        assertThat(repetida).isEqualTo(consultas.consultar(original.id()));
         assertThatThrownBy(() -> meals.publicar(autor.id(), "rede-instavel", pedido(autor.id(), "1")))
                 .isInstanceOf(RegraNegocioException.class).hasMessageContaining("idempotência");
         meals.excluir(autor.id(), original.id());
-        assertThat(meals.publicar(autor.id(), "rede-instavel", pedido)).isEqualTo(original);
+        assertThatThrownBy(() -> meals.publicar(autor.id(), "rede-instavel", pedido))
+                .isInstanceOfSatisfying(RegraNegocioException.class, e -> {
+                    assertThat(e.getStatus()).isEqualTo(org.springframework.http.HttpStatus.CONFLICT);
+                    assertThat(e.getCodigo()).isEqualTo("meal_excluida");
+                });
         assertThatThrownBy(() -> consultas.consultar(original.id())).isInstanceOf(RegraNegocioException.class);
         assertThat(totalMeals(autor.id())).isEqualTo(1);
     }
@@ -576,10 +584,11 @@ class JambuApiApplicationTests {
         int chamadas = places.chamadas.get();
         var pedido = pedido(autor, "5");
         var meal = meals.publicar(autor, "snapshot-limpo", pedido);
-        assertThat(meals.publicar(autor, "snapshot-limpo", pedido)).isEqualTo(meal);
+        var repetida = meals.publicar(autor, "snapshot-limpo", pedido);
+        assertThat(repetida).isEqualTo(meal);
         assertThat(places.chamadas.get()).isEqualTo(chamadas);
-        String snapshot = jdbc.queryForObject("select resposta_json from publicacoes_idempotentes where autor_id = ?", String.class, autor);
-        assertThat(snapshot).contains(placeId).doesNotContain("Nome externo", "Endereço externo", "googleMapsUri", "atribuicoes", "Provedor de teste");
+        assertThat(json.writeValueAsString(repetida)).contains(placeId)
+                .doesNotContain("Nome externo", "Endereço externo", "googleMapsUri", "atribuicoes", "Provedor de teste");
     }
 
     @Test
@@ -645,26 +654,19 @@ class JambuApiApplicationTests {
     }
 
     @Test
-    void snapshotAntigoContinuaRepetivelSemReescreverHashOuConteudoPersistido() {
+    void idempotenciaGuardaSoAReferenciaEMantemOHash() {
+        // P1-5 (V19): sem coluna de resposta; a repetição é reconhecida só por chave + hash.
+        assertThat(jdbc.queryForObject("""
+                select count(*) from information_schema.columns
+                where table_name = 'publicacoes_idempotentes' and column_name = 'resposta_json'""", Integer.class)).isZero();
         UUID autor = conta().id();
         var pedido = pedido(autor, "5");
-        var original = meals.publicar(autor, "chave-antiga", pedido);
-        var node = (tools.jackson.databind.node.ObjectNode) json.valueToTree(original);
-        var referenciaAntiga = (tools.jackson.databind.node.ObjectNode) node.get("restaurante");
-        referenciaAntiga.remove("googlePlaceId");
-        referenciaAntiga.put("nome", "Restaurante curado antigo");
-        referenciaAntiga.put("endereco", "Endereço curado antigo");
-        String antigo = json.writeValueAsString(node);
-        jdbc.update("update publicacoes_idempotentes set resposta_json = ? where autor_id = ?", antigo, autor);
+        var original = meals.publicar(autor, "chave-estavel", pedido);
         String hash = jdbc.queryForObject("select hash_requisicao from publicacoes_idempotentes where autor_id = ?", String.class, autor);
-        meals.excluir(autor, original.id());
-        var repetida = meals.publicar(autor, "chave-antiga", pedido);
-        assertThat(repetida.id()).isEqualTo(original.id());
-        assertThat(repetida.restaurante().id()).isEqualTo(restaurante);
-        assertThat(repetida.restaurante().googlePlaceId()).isNull();
-        assertThat(json.writeValueAsString(repetida)).doesNotContain("Restaurante curado antigo", "Endereço curado antigo");
-        assertThat(jdbc.queryForObject("select resposta_json from publicacoes_idempotentes where autor_id = ?", String.class, autor)).isEqualTo(antigo);
+        assertThat(meals.publicar(autor, "chave-estavel", pedido).id()).isEqualTo(original.id());
         assertThat(jdbc.queryForObject("select hash_requisicao from publicacoes_idempotentes where autor_id = ?", String.class, autor)).isEqualTo(hash);
+        assertThat(jdbc.queryForObject("select resultado_id from publicacoes_idempotentes where autor_id = ?", UUID.class, autor))
+                .isEqualTo(original.id());
         assertThat(totalMeals(autor)).isEqualTo(1);
     }
 

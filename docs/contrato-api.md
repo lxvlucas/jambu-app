@@ -89,8 +89,9 @@ outros usuários; `SEGUINDO`, só de quem a pessoa segue. **Nenhuma aba traz os 
 ficam no perfil. Mesma ordem, cursor e limite da timeline. Cada item é
 `{ "meal": { ...Meal... }, "nomeRestaurante": "Coisas do Pará", "curtidas": 2, "curtidaPorMim": true, "comentarios": 3 }`,
 com o nome vindo do catálogo do Jambu (`null` só nas referências antigas do Google ainda sem nome).
-`curtidas`, `curtidaPorMim` e `comentarios` (só os ativos) ficam no item, fora da Meal, porque a resposta da publicação é guardada
-para a idempotência e o total muda com o tempo. `SEGUINDO` vazio volta
+`curtidas`, `curtidaPorMim` e `comentarios` (só os ativos) ficam no item, fora da Meal. O motivo
+original (a resposta da publicação era guardada para a idempotência) deixou de existir no P1-5; o
+formato será unificado no card único de Meal. `SEGUINDO` vazio volta
 `{ "itens": [], "proximoCursor": null }`, e o app mostra "Siga pessoas para ver os posts delas aqui".
 `aba` ausente ou fora das duas: 400 `requisicao_invalida`.
 Não decodifique ou construa cursores no cliente. Ordenação: publicação e UUID,
@@ -205,7 +206,7 @@ verificado dá 409 `conflito`. Cada pessoa responde uma vez por lugar: repetir a
 `GET /api/restaurantes/{id}/confirmacao` diz se o app deve fazer a pergunta, por exemplo logo depois
 de publicar: `{ "podeConfirmar": true }` só quando o lugar é provisório, a pessoa não o cadastrou, tem
 Meal ativa nele e ainda não respondeu. Fica fora da resposta da Meal porque muda com o tempo e por
-pessoa, e a resposta da publicação é guardada para a idempotência. Lugar inexistente ou rejeitado: 404.
+pessoa. Lugar inexistente ou rejeitado: 404.
 
 Founders veem as correções em `GET /api/moderacao/restaurantes/retornos?pagina=0&limite=20`
 (`{ "itens": [{ "id", "restauranteId", "nomeAtual", "versaoRestaurante", "nomeSugerido", "observacao",
@@ -262,14 +263,13 @@ aprovada), notaOverall com duas casas, review, comeriaNovamente, modalidade, dat
 publicadaEm, editadaEm e versao. Não inclui contato, hash ou entidade JPA. Desde a T16 os dishes não têm
 mais `foto`: a foto é do post, e a marcação de quais dishes aparecem em cada foto vem na T17.
 
-Repetição equivalente retorna 201 e o snapshot original, mesmo depois de edição
-ou exclusão. Mesma chave com conteúdo diferente retorna 409. A comparação normaliza
-espaços nas bordas dos textos e escala das notas. Ordem dos pratos é significativa;
-data omitida e data explícita são conteúdos diferentes. Publicação e retry não chamam
-Google. Nome/endereço e atribuições são consultados no detalhe de restaurante.
-Snapshots antigos continuam aceitos sem alterar chave ou hash: campos antigos de
-nome/endereço são ignorados ao desserializar a referência, e placeId ausente é `null`.
-O JSON antigo no banco não é reescrito e os demais dados originais são preservados.
+Repetição equivalente retorna 201 e a Meal **no estado atual** (igual ao `GET /api/meals/{id}`):
+o registro de idempotência guarda só a chave, o hash do pedido e o `resultado_id`, e a resposta é
+remontada (P1-5, V19). Se a Meal foi editada, vem editada; se foi excluída, 409 com
+`codigo: "meal_excluida"`. Mesma chave com conteúdo diferente retorna 409 (`codigo: "conflito"`).
+A comparação normaliza espaços nas bordas dos textos e escala das notas. Ordem dos pratos é
+significativa; data omitida e data explícita são conteúdos diferentes. Publicação e retry não
+chamam Google. Nome/endereço e atribuições são consultados no detalhe de restaurante.
 
 ## Editar e excluir
 
