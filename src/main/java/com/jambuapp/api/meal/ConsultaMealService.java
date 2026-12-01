@@ -34,8 +34,8 @@ public class ConsultaMealService {
     }
     /**
      * Feed (T19): a Meal, o nome do restaurante (do catálogo do Jambu, nunca do Google), as curtidas e o total
-     * de comentários (T21). Os contadores ficam no item do feed, e não na MealResponse, porque a resposta da
-     * publicação é guardada para a idempotência e os totais mudam com o tempo.
+     * de comentários (T21). Os contadores ainda ficam no item do feed, fora da MealResponse; desde o P1-5 nada
+     * impede levá-los para a Meal, o que o card único de Meal vai fazer.
      */
     public PaginaCursor<ItemFeed> feed(UUID usuario, AbaFeed aba, String cursor, int limite) {
         return pagina(cursor, limite, (posicao, pagina) -> meals.buscarIdsFeed(usuario, aba == AbaFeed.SEGUINDO,

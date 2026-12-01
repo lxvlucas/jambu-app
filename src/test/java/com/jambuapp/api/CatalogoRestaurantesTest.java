@@ -217,9 +217,8 @@ class CatalogoRestaurantesTest {
         var repetido = cadastros.cadastrar(autor, "google-outro-pedido", pedido);
         assertThat(repetido.restaurante().id()).isEqualTo(criado.restaurante().id());
         assertThat(places.chamadas.get()).isEqualTo(chamadas);
+        // Desde o P1-5 a idempotência não guarda snapshot: não há resposta persistida que pudesse vazar dado externo.
         publicar(criado.restaurante().id());
-        String snapshot = jdbc.queryForObject("select resposta_json from publicacoes_idempotentes where autor_id = ?", String.class, autor);
-        assertThat(snapshot).doesNotContain("Nome externo", "Endereço externo", "googleMapsUri");
     }
 
     @Test void referenciaGoogleConcorrenteTemUnicoUuid() throws Exception {

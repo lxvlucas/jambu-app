@@ -23,6 +23,7 @@ public class MealService {
     private final UsuarioRepository usuarios;
     private final RestauranteRepository restaurantes;
     private final MealRepository meals;
+    private final ConsultaMealService consultas;
     private final PublicacaoIdempotenteRepository idempotencias;
     private final SeguimentoRepository seguimentos;
     private final FotoTransacionalService fotoTransacional;
@@ -32,12 +33,13 @@ public class MealService {
     private final JsonMapper json;
     private final Validator validator;
     public MealService(UsuarioRepository usuarios, RestauranteRepository restaurantes, MealRepository meals,
-            PublicacaoIdempotenteRepository idempotencias, SeguimentoRepository seguimentos,
+            ConsultaMealService consultas, PublicacaoIdempotenteRepository idempotencias, SeguimentoRepository seguimentos,
             FotoTransacionalService fotoTransacional, FotoService fotoService,
             JambuProperties config, Clock clock, JsonMapper json, Validator validator) {
         this.usuarios = usuarios;
         this.restaurantes = restaurantes;
         this.meals = meals;
+        this.consultas = consultas;
         this.idempotencias = idempotencias;
         this.seguimentos = seguimentos;
         this.fotoTransacional = fotoTransacional;
@@ -59,17 +61,22 @@ public class MealService {
         var anterior = idempotencias.findByAutorIdAndChave(autorId, chave);
         if (anterior.isPresent()) {
             if (!anterior.get().correspondeAo(hash)) throw RegraNegocioException.conflito("Chave de idempotência já usada com outro conteúdo.");
-            return json.readValue(anterior.get().getRespostaJson(), MealResponse.class);
+            // Remonta pelo resultado (estado atual, formato atual), como o GET /meals/{id}.
+            var resultado = anterior.get().getResultado();
+            if (resultado.getExcluidaEm() != null)
+                throw new RegraNegocioException(org.springframework.http.HttpStatus.CONFLICT, "meal_excluida",
+                        "Esta publicação já foi excluída.");
+            return consultas.consultar(resultado.getId());
         }
         var restaurante = restaurantes.buscarParaSelecao(request.restauranteId()).orElseThrow(RegraNegocioException::inexistente);
         restaurante.exigirSelecionavel();
-        // PostgreSQL armazena microssegundos. O snapshot e o cursor usam a mesma precisão.
+        // PostgreSQL armazena microssegundos. A resposta e o cursor usam a mesma precisão.
         var agora = clock.instant().truncatedTo(ChronoUnit.MICROS);
         var data = request.dataRefeicao() == null ? agora.atZone(FUSO).toLocalDate() : request.dataRefeicao();
         var meal = meals.saveAndFlush(new Meal(autor, restaurante, request, agora, data));
         var fotos = fotoTransacional.definirFotosDaMeal(autorId, meal, request.fotoIds());
         var resposta = MealResponse.de(meal, fotos.publicas());
-        idempotencias.save(new PublicacaoIdempotente(autor, meal, chave, hash, json.writeValueAsString(resposta), agora));
+        idempotencias.save(new PublicacaoIdempotente(autor, meal, chave, hash, agora));
         return resposta;
     }
     @Transactional

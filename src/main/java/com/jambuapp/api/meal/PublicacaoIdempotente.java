@@ -18,19 +18,17 @@ public class PublicacaoIdempotente {
     private String chave;
     @Column(nullable = false, length = 64)
     private String hashRequisicao;
-    @Column(nullable = false, columnDefinition = "text")
-    private String respostaJson;
     @Column(nullable = false)
     private Instant criadaEm;
     protected PublicacaoIdempotente() {}
-    public PublicacaoIdempotente(Usuario autor, Meal resultado, String chave, String hashRequisicao, String respostaJson, Instant criadaEm) {
+    /** Guarda só a referência ao resultado: a resposta é remontada da Meal, sempre no formato atual (P1-5). */
+    public PublicacaoIdempotente(Usuario autor, Meal resultado, String chave, String hashRequisicao, Instant criadaEm) {
         this.autor = autor;
         this.resultado = resultado;
         this.chave = chave;
         this.hashRequisicao = hashRequisicao;
-        this.respostaJson = respostaJson;
         this.criadaEm = criadaEm;
     }
     public boolean correspondeAo(String hash) { return hashRequisicao.equals(hash); }
-    public String getRespostaJson() { return respostaJson; }
+    public Meal getResultado() { return resultado; }
 }
