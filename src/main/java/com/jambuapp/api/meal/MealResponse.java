@@ -15,21 +15,23 @@ import com.jambuapp.api.usuario.Usuario;
  * curtidaPorMim e seguindoAutor dependem de quem lê (seguindoAutor é false no próprio post).
  */
 public record MealResponse(UUID id, AutorCard autor, RestauranteCard restaurante,
-        List<DishResponse> dishes, BigDecimal notaOverall, String review,
-        Boolean comeriaNovamente, Modalidade modalidade, LocalDate dataRefeicao, Instant publicadaEm, Instant editadaEm,
+        List<DishResponse> dishes, BigDecimal notaOverall, String review, List<MarcaReview.Resposta> reviewMarks,
+        UUID choiceDishId, Modalidade modalidade, LocalDate dataRefeicao, Instant publicadaEm, Instant editadaEm,
         long versao, long curtidas, long comentarios, boolean curtidaPorMim, boolean seguindoAutor) {
     static MealResponse de(Meal meal, FotoPublicaResponse avatar, Map<UUID, FotoPublicaResponse> fotosAprovadas, long curtidas,
             long comentarios, boolean curtidaPorMim, boolean seguindoAutor) {
         return new MealResponse(meal.getId(), AutorCard.de(meal.getAutor(), avatar),
                 RestauranteCard.de(meal.getRestaurante()), meal.getDishes().stream()
-                .map(d -> new DishResponse(d.getId(), d.getNome(), d.getNota(), d.getComeriaNovamente(), d.getPreco(),
+                .map(d -> new DishResponse(d.getId(), d.getNome(), d.getNota(), d.getPreco(),
                         d.getFotoId() == null ? null : fotosAprovadas.get(d.getFotoId()))).toList(),
-                meal.getNotaOverall(), meal.getReview(), meal.getComeriaNovamente(), meal.getModalidade(),
+                meal.getNotaOverall(), meal.getReview(),
+                meal.getMarcas().stream().map(m -> m.resposta(meal.getDishes())).toList(),
+                meal.getChoice() == null ? null : meal.getChoice().getId(), meal.getModalidade(),
                 meal.getDataRefeicao(), meal.getPublicadaEm(), meal.getEditadaEm(), meal.getVersao(),
                 curtidas, comentarios, curtidaPorMim, seguindoAutor);
     }
     /** preco nulo quando não informado (T15); foto nula enquanto não aprovada (ou em post antigo sem foto para o prato). */
-    public record DishResponse(UUID id, String nome, BigDecimal nota, Boolean comeriaNovamente, BigDecimal preco,
+    public record DishResponse(UUID id, String nome, BigDecimal nota, BigDecimal preco,
             FotoPublicaResponse foto) {}
     /** avatar: foto de perfil aprovada, ou null (pendente/reprovada nunca aparece). */
     public record AutorCard(UUID id, String username, String nome, FotoPublicaResponse avatar) {

@@ -9,7 +9,7 @@ import org.springframework.validation.annotation.Validated;
 @Validated
 @ConfigurationProperties("jambu")
 public record JambuProperties(
-        @Min(1) @Max(100) int limiteDishes,
+        @Min(1) @Max(50) int limiteDishes,
         @Min(1) @Max(10000) int limiteReview,
         @Min(1) int limiteAutenticacaoMinuto,
         @Min(1) int limiteLoginConta,

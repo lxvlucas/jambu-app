@@ -78,7 +78,7 @@ try {
     # Cada prato tem a sua foto (V21): o app envia a foto antes e publica com o id dela dentro do prato.
     $foto = Invoke-RestMethod "$base/api/fotos" -Method Post -Headers @{ Authorization=$headers.Authorization } `
         -Form @{ arquivo = Get-Item -LiteralPath (Join-Path $PSScriptRoot 'foto-demonstracao.jpg') }
-    $pedido = @{ restauranteId=$restauranteIdSmoke; dishes=@(@{ nome='Prato de teste'; nota=4.5; fotoId=$foto.id }); comeriaNovamente=$true } | ConvertTo-Json -Depth 5
+    $pedido = @{ restauranteId=$restauranteIdSmoke; dishes=@(@{ nome='Prato de teste'; nota=4.5; fotoId=$foto.id }) } | ConvertTo-Json -Depth 5
     $meal = Invoke-RestMethod "$base/api/meals" -Method Post -ContentType 'application/json' -Headers $headers -Body $pedido
     Parar-ApiTeste
     $base = Iniciar-ApiTeste 'reinicializacao'

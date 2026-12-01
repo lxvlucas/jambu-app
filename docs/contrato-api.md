@@ -231,24 +231,43 @@ envio após falha de rede; use chave nova para uma nova publicação.
 {
   "restauranteId": "UUID_LOCAL_RETORNADO_PELA_SELECAO",
   "dishes": [
-    { "nome": "Arroz de cuxá", "nota": 4.5, "comeriaNovamente": true, "preco": 32.50, "fotoId": "UUID_DA_FOTO_CAPA" },
+    { "nome": "Arroz de cuxá", "nota": 4.5, "preco": 32.50, "fotoId": "UUID_DA_FOTO_CAPA" },
     { "nome": "Peixe", "nota": 5, "fotoId": "UUID_DA_SEGUNDA_FOTO" }
   ],
-  "review": "Refeição de teste.",
-  "comeriaNovamente": true,
+  "review": "O peixe estava ótimo, veja o site",
+  "reviewMarks": [
+    { "type": "dish", "start": 2, "end": 7, "dishIndex": 1 },
+    { "type": "bold", "start": 15, "end": 20 },
+    { "type": "link", "start": 29, "end": 33, "url": "https://exemplo.com.br" }
+  ],
+  "choiceDishIndex": 1,
   "modalidade": "PRESENCIAL",
   "dataRefeicao": "2026-10-19"
 }
 ```
 
-`review`, `modalidade` e `dataRefeicao` são opcionais; `dataRefeicao` no futuro (fuso de São
-Luís) é recusada com 400. Modalidades: `PRESENCIAL`, `DELIVERY`, `RETIRADA`. Em cada Dish,
-`comeriaNovamente` e `preco` (≥ 0, até 2 casas) são opcionais. `comeriaNovamente` é uma marcação:
-`true` (marcado) ou `false` (desmarcado); ausente é gravado como `false`, e a resposta sempre traz
-`true` ou `false`. Desmarcado não quer dizer "não comeria". `preco` ausente continua `null`, nunca 0.
-O `comeriaNovamente` da Meal inteira continua aceito por compatibilidade, com a mesma regra. São permitidos 1–20 Dishes
-por padrão; nomes até 150 caracteres; notas de 0,5 a 5 em passos de 0,5.
-Review até 2.000 caracteres por padrão. Não enviar `autorId`, `notaOverall`,
+`review`, `reviewMarks`, `choiceDishIndex`, `modalidade` e `dataRefeicao` são opcionais; sem `dataRefeicao`
+vale a data de hoje em São Luís, e no futuro é recusada com 400. Modalidades: `PRESENCIAL`, `DELIVERY`,
+`RETIRADA`. Em cada Dish, `preco` (≥ 0, até 2 casas) é opcional; ausente continua `null`, nunca 0. São
+permitidos 1–50 Dishes; nomes até 150 caracteres; notas de 0,5 a 5 em passos de 0,5. Review até 10.000
+caracteres. **`comeriaNovamente` saiu do contrato** (decisão 2, 01/12): enviado, na Meal ou no Dish, dá 400.
+
+**User's Choice e marcas da crítica (V22, decisões 7 e 8 de 01/12).** No pedido, o Choice e as marcas `dish`
+apontam para o prato **pela posição** em `dishes` (o prato novo ainda não tem id); na resposta vêm como
+`choiceDishId` e `{ "type": "dish", "dishId" }`. Na edição, mande o Choice e as marcas de novo, com as posições da
+lista nova. Offsets em unidades **UTF-16** (como o `TextInput` e o `String` do JS/Java), `start` inclusivo e
+`end` exclusivo. Regras (400 `dados_invalidos` com o motivo em `detail`):
+
+| Caso | Motivo |
+|---|---|
+| `choiceDishIndex` fora da lista | "Escolha um dos pratos da publicação para o selo." |
+| `start < 0`, `end > review.length`, `end <= start` ou marca sem crítica | "Marca fora do texto da crítica." |
+| `link` sem `https://`, sem host, com usuário/senha ou com mais de 2.048 caracteres (`http:`, `javascript:`, `data:` também) | "Use um link https:// válido." |
+| `dish` com `dishIndex` fora da lista | "A marca aponta para um prato que não está na publicação." |
+| crítica com espaço no começo ou no fim **e** com marcas | "Remova os espaços do começo e do fim da crítica." |
+| `bold`/`italic` com `url` ou `dishIndex` | "Marca inválida." |
+
+Até 500 marcas. Sem marcas, a API apara a crítica como antes; com marcas, ela não apara (deslocaria os offsets). Não enviar `autorId`, `notaOverall`,
 instantes de auditoria, versão ou IDs de Dishes na criação.
 
 **Foto por prato (V21, decisão 1 de 01/12):** cada Dish traz o seu `fotoId` (obrigatório), uma foto enviada
@@ -268,9 +287,10 @@ Duas publicações simultâneas com a mesma foto: só uma leva. O antigo `fotoId
   "id": "UUID",
   "autor": { "id": "UUID", "username": "ana", "nome": "Ana", "avatar": { "id", "url", "urlMiniatura", "largura", "altura" } },
   "restaurante": { "id": "UUID", "nome": "Coisas do Pará", "bairro": "Cohajap", "categoria": "RESTAURANTE" },
-  "dishes": [{ "id", "nome", "nota", "comeriaNovamente", "preco",
+  "dishes": [{ "id", "nome", "nota", "preco",
               "foto": { "id", "url", "urlMiniatura", "largura": 1080, "altura": 1440 } }],
-  "notaOverall": 4.25, "review": "...", "comeriaNovamente": true, "modalidade": null, "dataRefeicao": "2026-10-19",
+  "notaOverall": 4.25, "review": "...", "reviewMarks": [{ "type": "dish", "start": 2, "end": 7, "dishId": "UUID" }],
+  "choiceDishId": "UUID ou null", "modalidade": null, "dataRefeicao": "2026-10-19",
   "publicadaEm": "...", "editadaEm": null, "versao": 0,
   "curtidas": 2, "comentarios": 3, "curtidaPorMim": true, "seguindoAutor": false
 }

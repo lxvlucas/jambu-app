@@ -26,9 +26,18 @@ public class Meal {
     private List<Dish> dishes = new ArrayList<>();
     @Column(length = 10000)
     private String review;
-    /** Legado da Meal inteira; desde a T15 o "comeria de novo" é por Dish. Ausente vira false (desmarcado). */
+    /** Fora do contrato desde 01/12 (decisão 2); a coluna fica (NOT NULL DEFAULT false) para não apagar dados. */
     @Column(nullable = false)
     private boolean comeriaNovamente;
+    /** User's Choice: um prato desta Meal, ou nenhum. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "choice_dish_id")
+    private Dish choice;
+    /** Marcas da crítica, já validadas (MarcaReview.validar); a marca "dish" guarda a posição do prato. */
+    @Convert(converter = MarcaReview.ConversorJson.class)
+    @org.hibernate.annotations.ColumnTransformer(write = "?::jsonb")
+    @Column(name = "review_marcas", nullable = false, columnDefinition = "jsonb")
+    private List<MarcaReview.Gravada> marcas = List.of();
     @Enumerated(EnumType.STRING)
     @Column(length = 20)
     private Modalidade modalidade;
@@ -39,21 +48,24 @@ public class Meal {
     private Instant editadaEm;
     private Instant excluidaEm;
     protected Meal() {}
-    public Meal(Usuario autor, Restaurante restaurante, MealRequest request, Instant agora, LocalDate data) {
+    public Meal(Usuario autor, Restaurante restaurante, MealRequest request, List<MarcaReview.Gravada> marcas,
+            Instant agora, LocalDate data) {
         this.autor = autor;
         this.publicadaEm = agora;
         if (request.dishes().stream().anyMatch(d -> d.id() != null))
             throw RegraNegocioException.invalido("Dishes novos não recebem ID do cliente.");
-        aplicar(restaurante, request, data);
+        aplicar(restaurante, request, marcas, data);
     }
-    public void editar(Restaurante restaurante, MealRequest request, Instant agora, LocalDate data) {
+    public void editar(Restaurante restaurante, MealRequest request, List<MarcaReview.Gravada> marcas, Instant agora,
+            LocalDate data) {
         if (request.versao() == null || request.versao() != versao)
             throw RegraNegocioException.conflito("Informe a versão atual da Meal para editar.");
-        aplicar(restaurante, request, data);
+        aplicar(restaurante, request, marcas, data);
         // Garante alteração do agregado mesmo quando somente um Dish mudou ou o Clock foi fixado.
         editadaEm = editadaEm == null || agora.isAfter(editadaEm) ? agora : editadaEm.plusNanos(1000);
     }
-    private void aplicar(Restaurante restaurante, MealRequest request, LocalDate data) {
+    /** marcas: já validadas contra a crítica e os pratos deste pedido (MealService). */
+    private void aplicar(Restaurante restaurante, MealRequest request, List<MarcaReview.Gravada> marcas, LocalDate data) {
         if (request.dishes() == null || request.dishes().isEmpty())
             throw RegraNegocioException.invalido("A Meal precisa de pelo menos um Dish.");
         var existentes = dishes.stream().collect(Collectors.toMap(Dish::getId, Function.identity()));
@@ -75,7 +87,11 @@ public class Meal {
         for (int i = 0; i < dishes.size(); i++) dishes.get(i).ordenar(i);
         this.restaurante = restaurante;
         this.review = request.review();
-        this.comeriaNovamente = Boolean.TRUE.equals(request.comeriaNovamente());
+        Integer escolhido = request.choiceDishIndex();
+        if (escolhido != null && (escolhido < 0 || escolhido >= dishes.size()))
+            throw RegraNegocioException.invalido("Escolha um dos pratos da publicação para o selo.");
+        this.choice = escolhido == null ? null : dishes.get(escolhido);
+        this.marcas = List.copyOf(marcas);
         this.modalidade = request.modalidade();
         this.dataRefeicao = data;
     }
@@ -91,7 +107,8 @@ public class Meal {
     public Restaurante getRestaurante() { return restaurante; }
     public List<Dish> getDishes() { return Collections.unmodifiableList(dishes); }
     public String getReview() { return review; }
-    public boolean getComeriaNovamente() { return comeriaNovamente; }
+    public Dish getChoice() { return choice; }
+    public List<MarcaReview.Gravada> getMarcas() { return marcas; }
     public Modalidade getModalidade() { return modalidade; }
     public LocalDate getDataRefeicao() { return dataRefeicao; }
     public Instant getPublicadaEm() { return publicadaEm; }

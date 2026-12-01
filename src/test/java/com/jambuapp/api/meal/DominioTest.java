@@ -25,8 +25,8 @@ class DominioTest {
     @Test
     void impedeRemocaoDoUltimoDish() {
         var meal = meal("5");
-        var request = new MealRequest(UUID.randomUUID(), List.of(), null, true, null, null, 0L);
-        assertThatThrownBy(() -> meal.editar(Restaurante.doPlaces("teste", Instant.now()), request, Instant.now(), LocalDate.now()))
+        var request = new MealRequest(UUID.randomUUID(), List.of(), null, null, null, 0L);
+        assertThatThrownBy(() -> meal.editar(Restaurante.doPlaces("teste", Instant.now()), request, List.of(), Instant.now(), LocalDate.now()))
                 .isInstanceOf(RegraNegocioException.class);
     }
     @Test
@@ -37,8 +37,8 @@ class DominioTest {
     }
     private Meal meal(String... notas) {
         var dishes = Arrays.stream(notas).map(n -> new DishRequest(null, "Prato", new BigDecimal(n), UUID.randomUUID())).toList();
-        var request = new MealRequest(UUID.randomUUID(), dishes, null, true, null, null, null);
+        var request = new MealRequest(UUID.randomUUID(), dishes, null, null, null, null);
         return new Meal(new Usuario("teste", "a@example.test", "Pessoa de teste", "hash", Instant.now()),
-                Restaurante.doPlaces("teste", Instant.now()), request, Instant.now(), LocalDate.now());
+                Restaurante.doPlaces("teste", Instant.now()), request, List.of(), Instant.now(), LocalDate.now());
     }
 }

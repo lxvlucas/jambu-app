@@ -76,7 +76,7 @@ public class MealService {
         var agora = clock.instant().truncatedTo(ChronoUnit.MICROS);
         var data = request.dataRefeicao() == null ? agora.atZone(FUSO).toLocalDate() : request.dataRefeicao();
         fotoTransacional.validarFotosDaMeal(autorId, null, fotosDosPratos(request));
-        var meal = meals.saveAndFlush(new Meal(autor, restaurante, request, agora, data));
+        var meal = meals.saveAndFlush(new Meal(autor, restaurante, request, marcas(request), agora, data));
         fotoTransacional.definirFotosDaMeal(autorId, meal, fotosDosPratos(request));
         var resposta = cards.montar(autorId, List.of(meal)).getFirst();
         idempotencias.save(new PublicacaoIdempotente(autor, meal, chave, hash, agora));
@@ -91,7 +91,7 @@ public class MealService {
         if (!meal.getRestaurante().getId().equals(restaurante.getId())) restaurante.exigirSelecionavel();
         var data = request.dataRefeicao() == null ? meal.getDataRefeicao() : request.dataRefeicao();
         fotoTransacional.validarFotosDaMeal(autorId, meal.getId(), fotosDosPratos(request));
-        meal.editar(restaurante, request, clock.instant().truncatedTo(ChronoUnit.MICROS), data);
+        meal.editar(restaurante, request, marcas(request), clock.instant().truncatedTo(ChronoUnit.MICROS), data);
         var removidas = fotoTransacional.definirFotosDaMeal(autorId, meal, fotosDosPratos(request));
         meals.flush();
         agendarLimpezaPosCommit(removidas);
@@ -148,10 +148,30 @@ public class MealService {
         request.dishes().forEach(d -> Dish.validarNota(d.nota()));
         if (request.dataRefeicao() != null && request.dataRefeicao().isAfter(clock.instant().atZone(FUSO).toLocalDate()))
             throw RegraNegocioException.invalido("A data da refeição não pode estar no futuro.");
-        String review = request.review() == null || request.review().isBlank() ? null : request.review().strip();
-        return new MealRequest(request.restauranteId(), request.dishes().stream()
-                .map(d -> new DishRequest(d.id(), d.nome().strip(), d.nota().setScale(1), d.comeriaNovamente(),
+        Integer escolhido = request.choiceDishIndex();
+        if (escolhido != null && (escolhido < 0 || escolhido >= request.dishes().size()))
+            throw RegraNegocioException.invalido("Escolha um dos pratos da publicação para o selo.");
+        var pedidas = request.reviewMarks() == null ? List.<MarcaReview.Pedido>of() : request.reviewMarks();
+        String review;
+        if (pedidas.isEmpty()) {
+            review = request.review() == null || request.review().isBlank() ? null : request.review().strip();
+        } else {
+            // Com marcas, aparar a crítica deslocaria os offsets: a API recusa em vez de aparar (o app manda aparado).
+            review = request.review();
+            if (review == null || review.isBlank()) throw RegraNegocioException.invalido("Marca fora do texto da crítica.");
+            if (!review.equals(review.strip()))
+                throw RegraNegocioException.invalido("Remova os espaços do começo e do fim da crítica.");
+        }
+        var normalizado = new MealRequest(request.restauranteId(), request.dishes().stream()
+                .map(d -> new DishRequest(d.id(), d.nome().strip(), d.nota().setScale(1),
                         d.preco() == null ? null : d.preco().setScale(2, java.math.RoundingMode.HALF_UP), d.fotoId())).toList(),
-                review, request.comeriaNovamente(), request.modalidade(), request.dataRefeicao(), request.versao());
+                review, List.copyOf(pedidas), escolhido, request.modalidade(), request.dataRefeicao(), request.versao());
+        marcas(normalizado);
+        return normalizado;
+    }
+    /** Marcas validadas contra a crítica e os pratos do pedido (já normalizado); lança 400 com o motivo. */
+    private static List<MarcaReview.Gravada> marcas(MealRequest request) {
+        return request.reviewMarks().stream()
+                .map(m -> MarcaReview.validar(m, request.review(), request.dishes().size())).toList();
     }
 }
