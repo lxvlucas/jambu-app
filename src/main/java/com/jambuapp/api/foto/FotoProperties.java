@@ -33,7 +33,9 @@ public record FotoProperties(
         @NotNull Duration retencaoRejeitadas,
         @Min(1024) @Max(1048576) int tetoPrincipalBytes,
         @Min(1024) @Max(204800) int tetoMiniaturaBytes,
-        Set<UUID> moderadores) {
+        Set<UUID> moderadores,
+        /** Cache público da foto aprovada (decisão 9); remoção pela moderação leva até esse tempo para sumir. */
+        Duration cachePublico) {
 
     public FotoProperties {
         if (diretorioLocal == null) diretorioLocal = Path.of(".local/storage-fotos");
@@ -63,6 +65,9 @@ public record FotoProperties(
             retencaoRejeitadas = Duration.ofDays(7);
         if (tetoPrincipalBytes <= 0) tetoPrincipalBytes = 1_048_576;
         if (tetoMiniaturaBytes <= 0) tetoMiniaturaBytes = 204_800;
+        if (cachePublico == null) cachePublico = Duration.ofHours(6);
+        if (cachePublico.isNegative() || cachePublico.compareTo(Duration.ofDays(1)) > 0)
+            throw new IllegalArgumentException("O cache público de fotos deve ficar entre 0 e 1 dia.");
         moderadores = moderadores == null ? Set.of()
                 : moderadores.stream().filter(Objects::nonNull).collect(Collectors.toUnmodifiableSet());
     }

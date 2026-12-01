@@ -12,9 +12,11 @@ import org.springframework.web.multipart.MultipartFile;
 @RestController
 public class FotoController {
     private final FotoService fotos;
+    private final FotoProperties config;
 
-    public FotoController(FotoService fotos) {
+    public FotoController(FotoService fotos, FotoProperties config) {
         this.fotos = fotos;
+        this.config = config;
     }
 
     @PostMapping(value = {"/api/usuarios/me/foto", "/api/fotos/perfil"}, consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -53,12 +55,12 @@ public class FotoController {
     @GetMapping("/api/fotos/{fotoId}/conteudo")
     public ResponseEntity<byte[]> obterConteudo(@PathVariable UUID fotoId,
             @RequestParam(defaultValue = "false") boolean miniatura) {
-        return respostaImagem(fotos.obterConteudoAprovado(fotoId, miniatura));
+        return respostaImagemPublica(fotos.obterConteudoAprovado(fotoId, miniatura));
     }
 
     @GetMapping("/api/fotos/{fotoId}/miniatura")
     public ResponseEntity<byte[]> obterMiniatura(@PathVariable UUID fotoId) {
-        return respostaImagem(fotos.obterConteudoAprovado(fotoId, true));
+        return respostaImagemPublica(fotos.obterConteudoAprovado(fotoId, true));
     }
 
     @PostMapping("/api/fotos/{fotoId}/contestacao")
@@ -75,11 +77,21 @@ public class FotoController {
         fotos.remover(principal.usuarioId(), fotoId);
     }
 
+    /** Foto aprovada (decisão 9): pública e em cache por jambu.fotos.cache-publico. */
+    private ResponseEntity<byte[]> respostaImagemPublica(byte[] bytes) {
+        return respostaImagem(bytes, CacheControl.maxAge(config.cachePublico()).cachePublic());
+    }
+
+    /** Imagem que só o moderador vê: nunca em cache. */
     static ResponseEntity<byte[]> respostaImagem(byte[] bytes) {
+        return respostaImagem(bytes, CacheControl.noStore());
+    }
+
+    private static ResponseEntity<byte[]> respostaImagem(byte[] bytes, CacheControl cache) {
         return ResponseEntity.ok()
                 .contentType(MediaType.IMAGE_JPEG)
                 .contentLength(bytes.length)
-                .cacheControl(CacheControl.noStore())
+                .cacheControl(cache)
                 .header("X-Content-Type-Options", "nosniff")
                 .body(bytes);
     }

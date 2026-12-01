@@ -68,6 +68,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/auth/cadastro", "/api/auth/login").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/refresh", "/api/auth/logout").permitAll()
                         .requestMatchers("/api/auth/web/**").permitAll()
+                        // Decisão 9 (01/12): conteúdo de foto aprovada é público pelo id; o serviço dá 404 ao resto.
+                        .requestMatchers(HttpMethod.GET, FiltroSessaoBearer.CONTEUDO_PUBLICO_FOTO).permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint((req, res, ex) -> FiltroSessaoBearer.erro(res, 401, "autenticacao_necessaria", "Entre para continuar."))

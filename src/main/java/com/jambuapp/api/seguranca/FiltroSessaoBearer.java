@@ -15,12 +15,21 @@ public class FiltroSessaoBearer extends OncePerRequestFilter {
     public FiltroSessaoBearer(AutenticacaoService service) {
         this.service = service;
     }
+    /** Rotas públicas de imagem (decisão 9): o mesmo padrão no SecurityConfig e aqui. */
+    static final String[] CONTEUDO_PUBLICO_FOTO = { "/api/fotos/*/conteudo", "/api/fotos/*/miniatura" };
+    private static final java.util.regex.Pattern CONTEUDO_PUBLICO =
+            java.util.regex.Pattern.compile("/api/fotos/[^/]+/(conteudo|miniatura)");
+
     @Override
     protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain)
             throws ServletException, IOException {
         String caminho = req.getServletPath();
         // Esses endpoints validam sua própria credencial; Bearer expirado não bloqueia refresh/logout.
         if (caminho.startsWith("/api/auth/web/") || caminho.equals("/api/auth/refresh") || caminho.equals("/api/auth/logout")) {
+            chain.doFilter(req, res); return;
+        }
+        // Imagem pública: um Bearer vencido que o cliente mande junto não pode virar 401.
+        if ("GET".equals(req.getMethod()) && CONTEUDO_PUBLICO.matcher(caminho).matches()) {
             chain.doFilter(req, res); return;
         }
         String header = req.getHeader("Authorization");

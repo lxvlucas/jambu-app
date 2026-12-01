@@ -17,7 +17,7 @@ import org.junit.jupiter.api.io.TempDir;
 class ProcessadorImagemFotoTest {
     private final ProcessadorImagemFoto processador = new ProcessadorImagemFoto(new FotoProperties(
             null, "local", null, null, null, false, "rekognition", null, null, null,
-            "2026-10-v1", 80.0, 40.0, 3, null, null, 10, false, null, 1_048_576, 204_800, null));
+            "2026-10-v1", 80.0, 40.0, 3, null, null, 10, false, null, 1_048_576, 204_800, null, null));
 
     @Test
     void rejeitaEntradaVaziaOuAcimaDe8MiB() {
