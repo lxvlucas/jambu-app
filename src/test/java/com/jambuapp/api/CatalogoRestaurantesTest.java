@@ -53,10 +53,10 @@ class CatalogoRestaurantesTest {
         places.chamadas.set(0);
         clock.agora = Instant.parse("2026-10-22T15:00:00Z");
         String nome = "cat_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
-        autor = auth.cadastrar(new CadastroRequest(nome, nome + "@example.test", "98999999999", SENHA)).id();
+        autor = auth.cadastrar(new CadastroRequest(nome, nome + "@example.test", "Pessoa de teste", SENHA)).id();
         jdbc.update("""
-                insert into usuarios(id,username,email,celular,senha_hash,criado_em)
-                values (?,'revisor_catalogo_fixture','revisor_catalogo@example.test','98999999999','hash-fixture',now())
+                insert into usuarios(id,username,email,nome,senha_hash,criado_em)
+                values (?,'revisor_catalogo_fixture','revisor_catalogo@example.test','Revisor do catálogo','hash-fixture',now())
                 on conflict(id) do nothing
                 """, REVISOR);
     }
@@ -727,7 +727,7 @@ class CatalogoRestaurantesTest {
     }
     private UUID conta() {
         String nome = "ret_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
-        return auth.cadastrar(new CadastroRequest(nome, nome + "@example.test", "98999999999", SENHA)).id();
+        return auth.cadastrar(new CadastroRequest(nome, nome + "@example.test", "Pessoa de teste", SENHA)).id();
     }
     private String token(UUID usuario) {
         String username = jdbc.queryForObject("select username from usuarios where id = ?", String.class, usuario);

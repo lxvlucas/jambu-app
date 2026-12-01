@@ -55,7 +55,7 @@ try {
     $contas = @()
     foreach ($sufixo in @('ana', 'bruno')) {
         $username = "${Prefixo}_$sufixo"
-        $cadastro = @{username=$username; email="$username@example.test"; celular='98999999999'; senha=$senhaTexto}
+        $cadastro = @{username=$username; email="$username@example.test"; nome='Pessoa da demonstração'; senha=$senhaTexto}
         $null = Solicitar 'POST' '/api/auth/cadastro' $cadastro @{} @(201,409)
         # Em conflito, autenticar impede reutilizar/alterar uma conta alheia.
         $sessao = (Solicitar 'POST' '/api/auth/login' @{identificador=$username; senha=$senhaTexto}).Dados

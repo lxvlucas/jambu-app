@@ -30,8 +30,10 @@ public record MealResponse(UUID id, AutorCard autor, RestauranteCard restaurante
     /** preco nulo quando não informado (T15). */
     public record DishResponse(UUID id, String nome, BigDecimal nota, Boolean comeriaNovamente, BigDecimal preco) {}
     /** avatar: foto de perfil aprovada, ou null (pendente/reprovada nunca aparece). */
-    public record AutorCard(UUID id, String username, FotoPublicaResponse avatar) {
-        static AutorCard de(Usuario u, FotoPublicaResponse avatar) { return new AutorCard(u.getId(), u.getUsername(), avatar); }
+    public record AutorCard(UUID id, String username, String nome, FotoPublicaResponse avatar) {
+        static AutorCard de(Usuario u, FotoPublicaResponse avatar) {
+            return new AutorCard(u.getId(), u.getUsername(), u.getNome(), avatar);
+        }
     }
     /** Restaurante do catálogo do Jambu (nunca dados do Google); bairro e categoria podem faltar em cadastros antigos. */
     public record RestauranteCard(UUID id, String nome, String bairro, CategoriaRestaurante categoria) {

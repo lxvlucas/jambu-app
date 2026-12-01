@@ -50,7 +50,7 @@ public class AutenticacaoService {
     }
     @Transactional
     public ContaResponse cadastrar(CadastroRequest request) {
-        var usuario = new Usuario(request.username(), request.email(), request.celular(),
+        var usuario = new Usuario(request.username(), request.email(), request.nome(),
                 encoder.encode(request.senha()), clock.instant());
         return ContaResponse.de(usuarios.saveAndFlush(usuario));
     }

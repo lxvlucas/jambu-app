@@ -37,7 +37,7 @@ public class UsuarioService {
         var foto = fotosPerfil.findByUsuarioAtivoIdAndStatus(id, StatusModeracaoFoto.APROVADA)
                 .map(FotoPublicaResponse::de)
                 .orElse(null);
-        return new PerfilResponse(id, usuario.getUsername(), seguimentos.countBySeguidoId(id),
+        return new PerfilResponse(id, usuario.getUsername(), usuario.getNome(), usuario.getBio(), seguimentos.countBySeguidoId(id),
                 seguimentos.countBySeguidorId(id), meals.countByAutorIdAndExcluidaEmIsNull(id), foto);
     }
     public ContaResponse conta(UUID id) { return ContaResponse.de(obter(id)); }
@@ -46,7 +46,7 @@ public class UsuarioService {
         var usuario = usuarios.buscarParaAtualizacao(principal.usuarioId()).orElseThrow(RegraNegocioException::inexistente);
         if (!usuario.getEmail().equals(Usuario.normalizar(request.email())))
             autenticacao.exigirAutenticacaoRecente(principal);
-        usuario.atualizar(request.username(), request.email(), request.celular());
+        usuario.atualizar(request.username(), request.email(), request.nome(), request.bio());
         usuarios.flush();
         return ContaResponse.de(usuario);
     }

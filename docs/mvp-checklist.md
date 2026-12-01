@@ -85,7 +85,7 @@ consumindo os contratos da API, e depois concluir integração e hospedagem inte
 
 - [x] **4. Implementar cadastro, login e sessão**
   - [x] Escolher uma estratégia de identidade: autenticação na API ou provedor externo. Implementar uma delas, evitando dois sistemas de senha.
-  - [x] Cadastrar username, e-mail, celular e senha; validar obrigatoriedade e duplicidades.
+  - [x] Cadastrar username, e-mail, nome e senha (celular removido na V20); validar obrigatoriedade e duplicidades.
   - [x] Se a API gerenciar senhas, armazenar somente hash adequado; se usar provedor, guardar a referência da identidade.
   - [x] Implementar login, identificação do usuário autenticado, expiração da sessão e logout conforme a estratégia escolhida.
   - [x] Proteger operações de escrita e limitar tentativas de login/cadastro.

@@ -153,7 +153,7 @@ class SessoesPersistentesTest {
 
     @Test void webProtegeCookieCsrfOrigemEIsolaCanalNativo() throws Exception {
         String nome = "web_" + UUID.randomUUID().toString().substring(0, 8);
-        auth.cadastrar(new CadastroRequest(nome, nome + "@example.test", "98999999999", SENHA));
+        auth.cadastrar(new CadastroRequest(nome, nome + "@example.test", "Pessoa de teste", SENHA));
         var credenciais = Map.of("identificador", nome, "senha", SENHA);
         assertThat(chamar("POST", "/api/auth/web/login", null, credenciais).statusCode()).isEqualTo(403);
         var csrf = chamar("GET", "/api/auth/web/csrf", null, null);
@@ -190,7 +190,7 @@ class SessoesPersistentesTest {
         var login = login();
         clock.agora = INICIO.plusSeconds(601);
         var conta = json.readTree(chamar("GET", "/api/usuarios/me", login.path("token").asString(), null).body());
-        var alteracao = Map.of("username", conta.path("username").asString(), "email", "novo_" + UUID.randomUUID() + "@example.test", "celular", "98999999999");
+        var alteracao = Map.of("username", conta.path("username").asString(), "email", "novo_" + UUID.randomUUID() + "@example.test", "nome", "Pessoa de teste");
         assertThat(chamar("PUT", "/api/usuarios/me", login.path("token").asString(), alteracao).statusCode()).isEqualTo(403);
         assertThat(chamar("POST", "/api/auth/reautenticar", login.path("token").asString(), Map.of("senha", "incorreta")).statusCode()).isEqualTo(401);
         assertThat(chamar("POST", "/api/auth/reautenticar", login.path("token").asString(), Map.of("senha", SENHA)).statusCode()).isEqualTo(204);
@@ -201,7 +201,7 @@ class SessoesPersistentesTest {
 
     @Test void logoutTodosRevogaTodosOsDispositivosDaConta() throws Exception {
         String nome = "multi_" + UUID.randomUUID().toString().substring(0, 8);
-        auth.cadastrar(new CadastroRequest(nome, nome + "@example.test", "98999999999", SENHA));
+        auth.cadastrar(new CadastroRequest(nome, nome + "@example.test", "Pessoa de teste", SENHA));
         var a = json.readTree(chamar("POST", "/api/auth/login", null, Map.of("identificador", nome, "senha", SENHA)).body());
         var b = json.readTree(chamar("POST", "/api/auth/login", null, Map.of("identificador", nome, "senha", SENHA)).body());
         var outra = login();
@@ -259,7 +259,7 @@ class SessoesPersistentesTest {
 
     JsonNode login() throws Exception {
         String nome = "sess_" + UUID.randomUUID().toString().substring(0, 8);
-        auth.cadastrar(new CadastroRequest(nome, nome + "@example.test", "98999999999", SENHA));
+        auth.cadastrar(new CadastroRequest(nome, nome + "@example.test", "Pessoa de teste", SENHA));
         var resposta = chamar("POST", "/api/auth/login", null, Map.of("identificador", nome, "senha", SENHA));
         assertThat(resposta.statusCode()).isEqualTo(200);
         assertThat(resposta.headers().firstValue("Cache-Control")).hasValue("no-store");

@@ -23,7 +23,7 @@ campos desconhecidos são rejeitados no cadastro e na atualização.
 | `POST /api/auth/refresh` | Renova com refreshToken e operacaoId, sem exigir Bearer válido |
 | `POST /api/auth/logout` | 204, revoga a sessão atual |
 | `GET /api/usuarios/me` | Dados privados da própria conta |
-| `PUT /api/usuarios/me` | Atualiza username, e-mail e celular |
+| `PUT /api/usuarios/me` | Atualiza username, e-mail, nome e bio |
 | `GET /api/usuarios?termo=&pagina=0&limite=20` | Busca: id e username |
 | `GET /api/usuarios/{id}` | Perfil: id, username, seguidores, seguindo, quantidadeMeals e foto aprovada opcional |
 | `PUT /api/usuarios/{id}/seguimento` | 204; seguir, idempotente |
@@ -75,7 +75,7 @@ em 0, limite entre 1 e 50. Buscas aceitam até 100 caracteres. Listas de Meals r
 `cursor` opcional e `limite`, retornando `{ "itens": [], "proximoCursor": null }`.
 **Comentários (T21).** `POST /api/meals/{id}/comentarios` com `{ "texto": "..." }` (1 a 1.000
 caracteres, espaços nas pontas removidos) e `Idempotency-Key`. Resposta 201
-`{ "id", "autor": { "id", "username" }, "texto", "criadoEm" }`. Repetir a mesma chave com o mesmo
+`{ "id", "autor": { "id", "username", "nome" }, "texto", "criadoEm" }`. Repetir a mesma chave com o mesmo
 texto devolve o mesmo comentário; outro texto com a mesma chave dá 409. `GET` lista do mais antigo
 para o mais novo, com `cursor` e `limite` (1 a 50), no formato `{ "itens", "proximoCursor" }`.
 Meal excluída ou inexistente: 404.
@@ -100,15 +100,19 @@ a timeline; mudanças em seguimentos/exclusões podem alterar as páginas seguin
 {
   "username": "usuario_teste",
   "email": "usuario@example.test",
-  "celular": "98999999999",
+  "nome": "Usuária de Teste",
   "senha": "Uma-senha-de-teste-123!"
 }
 ```
 
 Username: 3–30 letras ASCII, números ou `_`. E-mail e username são normalizados
-para minúsculas e têm unicidade no banco. Celular: 10–15 dígitos, com `+` opcional;
-não implica verificação de posse. Senha: 12–128 caracteres, sem normalização.
-`PUT /api/usuarios/me` recebe os três campos de contato, sem senha.
+para minúsculas e têm unicidade no banco. Nome: obrigatório, até 60 caracteres, guardado como
+digitado (só sem espaços nas pontas). Senha: 12–128 caracteres, sem normalização. **Não há mais
+celular** (V20, decisão 4 de 01/12): app antigo que ainda o envie tem o campo ignorado.
+`PUT /api/usuarios/me` recebe username, email, nome e `bio` (opcional, até 160; ausente vira vazia),
+sem senha. A conta (`ContaResponse`) responde `{ "id", "username", "email", "nome", "bio" }`; o perfil
+público (`GET /api/usuarios/{id}`) traz `nome` e `bio`, nunca e-mail. Resumos de usuário (comentários,
+seguidores, busca) são `{ "id", "username", "nome" }`.
 
 ```json
 { "identificador": "usuario_teste", "senha": "Uma-senha-de-teste-123!" }
@@ -259,7 +263,7 @@ foto de outra pessoa existe; nada é publicado. Duas publicações simultâneas 
 ```json
 {
   "id": "UUID",
-  "autor": { "id": "UUID", "username": "ana", "avatar": { "id", "url", "urlMiniatura", "largura", "altura" } },
+  "autor": { "id": "UUID", "username": "ana", "nome": "Ana", "avatar": { "id", "url", "urlMiniatura", "largura", "altura" } },
   "restaurante": { "id": "UUID", "nome": "Coisas do Pará", "bairro": "Cohajap", "categoria": "RESTAURANTE" },
   "dishes": [{ "id", "nome", "nota", "comeriaNovamente", "preco" }],
   "fotos": [{ "id", "url", "urlMiniatura", "largura": 1080, "altura": 1440 }],

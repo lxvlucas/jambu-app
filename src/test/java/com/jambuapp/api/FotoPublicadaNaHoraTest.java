@@ -73,7 +73,7 @@ class FotoPublicadaNaHoraTest {
     }
     private UUID conta() {
         String nome = "hora_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
-        return auth.cadastrar(new CadastroRequest(nome, nome + "@example.test", "98999999999", SENHA)).id();
+        return auth.cadastrar(new CadastroRequest(nome, nome + "@example.test", "Pessoa de teste", SENHA)).id();
     }
     private static byte[] jpeg() throws Exception {
         var saida = new ByteArrayOutputStream();

@@ -39,6 +39,7 @@ import tools.jackson.databind.json.JsonMapper;
 @ActiveProfiles("test")
 class JambuApiApplicationTests {
     private static final String SENHA = "Senha-ficticia-123!";
+    private static final String NOME_TESTE = "Pessoa de teste";
     private static final Instant AGORA = Instant.parse("2026-10-19T15:00:00Z");
     private static final byte[] JPEG_TESTE = gerarJpegTeste(600, 800, Color.GRAY);
     private static final UUID MODERADOR = UUID.fromString("31000000-0000-0000-0000-000000000001");
@@ -79,15 +80,67 @@ class JambuApiApplicationTests {
     @Test
     void cadastroNormalizaDadosProtegeHashERejeitaDuplicidades() {
         String nome = "Teste_" + UUID.randomUUID().toString().substring(0, 8);
-        var conta = auth.cadastrar(new CadastroRequest(nome, nome + "@example.test", "98999999999", SENHA));
+        var conta = auth.cadastrar(new CadastroRequest(nome, nome + "@example.test", NOME_TESTE, SENHA));
         assertThat(conta.username()).isEqualTo(nome.toLowerCase(Locale.ROOT));
         assertThat(conta.email()).isEqualTo((nome + "@example.test").toLowerCase(Locale.ROOT));
         String hash = jdbc.queryForObject("select senha_hash from usuarios where id = ?", String.class, conta.id());
         assertThat(hash).startsWith("{pbkdf2}").doesNotContain(SENHA);
-        assertThatThrownBy(() -> auth.cadastrar(new CadastroRequest(nome.toUpperCase(Locale.ROOT), "outro@example.test", "98999999999", SENHA)))
+        assertThatThrownBy(() -> auth.cadastrar(new CadastroRequest(nome.toUpperCase(Locale.ROOT), "outro@example.test", NOME_TESTE, SENHA)))
                 .isInstanceOf(DataIntegrityViolationException.class);
-        assertThatThrownBy(() -> auth.cadastrar(new CadastroRequest("outro_" + UUID.randomUUID().toString().substring(0, 8), conta.email(), "98999999999", SENHA)))
+        assertThatThrownBy(() -> auth.cadastrar(new CadastroRequest("outro_" + UUID.randomUUID().toString().substring(0, 8), conta.email(), NOME_TESTE, SENHA)))
                 .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void cadastroPedeNomeENaoPedeCelular() throws Exception {
+        // Decisão 4 (01/12): o cadastro pede nome (como a tela do app) e não pede mais celular.
+        String username = "nome_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+        var resposta = http("POST", "/api/auth/cadastro", null, json.writeValueAsString(Map.of("username", username,
+                "email", username + "@example.test", "nome", "  Lúcas 🍤  ", "senha", SENHA)), null);
+        assertThat(resposta.statusCode()).isEqualTo(201);
+        var conta = json.readTree(resposta.body());
+        assertThat(conta.path("nome").asString()).isEqualTo("Lúcas 🍤");
+        assertThat(conta.path("bio").isString()).isTrue();
+        assertThat(conta.path("bio").asString()).isEmpty();
+        assertThat(conta.has("celular")).isFalse();
+        for (String invalido : List.of("   ", "x".repeat(61))) {
+            String outro = "nome_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+            assertThat(http("POST", "/api/auth/cadastro", null, json.writeValueAsString(Map.of("username", outro,
+                    "email", outro + "@example.test", "nome", invalido, "senha", SENHA)), null).statusCode()).isEqualTo(400);
+        }
+    }
+
+    @Test
+    void contaAtualizaNomeEBioEPerfilCardComentarioESeguidoresMostram() throws Exception {
+        var autor = conta();
+        var leitor = conta();
+        String token = auth.login(new LoginRequest(autor.username(), SENHA)).token();
+        String tokenLeitor = auth.login(new LoginRequest(leitor.username(), SENHA)).token();
+        var alteracao = new HashMap<String, Object>(Map.of("username", autor.username(), "email", autor.email(),
+                "nome", "Ana Jambu", "bio", "Come de tudo em São Luís."));
+        var atualizada = http("PUT", "/api/usuarios/me", token, json.writeValueAsString(alteracao), null);
+        assertThat(atualizada.statusCode()).isEqualTo(200);
+        assertThat(json.readTree(atualizada.body()).path("bio").asString()).isEqualTo("Come de tudo em São Luís.");
+
+        var perfil = json.readTree(http("GET", "/api/usuarios/" + autor.id(), tokenLeitor, null, null).body());
+        assertThat(perfil.path("nome").asString()).isEqualTo("Ana Jambu");
+        assertThat(perfil.path("bio").asString()).isEqualTo("Come de tudo em São Luís.");
+
+        var post = publicar(autor.id(), "4");
+        assertThat(card(tokenLeitor, post.id()).path("autor").path("nome").asString()).isEqualTo("Ana Jambu");
+        http("POST", "/api/meals/" + post.id() + "/comentarios", token, "{\"texto\":\"Voltei\"}", "nome-1");
+        var comentarios = json.readTree(http("GET", "/api/meals/" + post.id() + "/comentarios", tokenLeitor, null, null).body());
+        assertThat(comentarios.path("itens").get(0).path("autor").path("nome").asString()).isEqualTo("Ana Jambu");
+        seguimentos.seguir(leitor.id(), autor.id());
+        var seguidores = json.readTree(http("GET", "/api/usuarios/" + autor.id() + "/seguidores", tokenLeitor, null, null).body());
+        assertThat(seguidores.path("itens").get(0).path("nome").asString()).isEqualTo(NOME_TESTE);
+
+        alteracao.put("bio", "b".repeat(161));
+        assertThat(http("PUT", "/api/usuarios/me", token, json.writeValueAsString(alteracao), null).statusCode()).isEqualTo(400);
+        alteracao.remove("bio");
+        var semBio = http("PUT", "/api/usuarios/me", token, json.writeValueAsString(alteracao), null);
+        assertThat(semBio.statusCode()).isEqualTo(200);
+        assertThat(json.readTree(semBio.body()).path("bio").asString()).isEmpty();
     }
 
     @Test
@@ -630,7 +683,7 @@ class JambuApiApplicationTests {
     @Test
     void httpCadastroLoginAtualizacaoEAutorizacaoEntreContas() throws Exception {
         String nome = "http_" + UUID.randomUUID().toString().substring(0, 8);
-        var cadastro = new CadastroRequest(nome, nome + "@example.test", "98999999999", SENHA);
+        var cadastro = new CadastroRequest(nome, nome + "@example.test", NOME_TESTE, SENHA);
         assertThat(http("POST", "/api/auth/cadastro", null,
                 json.writeValueAsString(new CadastroRequest(nome, "invalido", "1", "curta")), null).statusCode()).isEqualTo(400);
         var criada = http("POST", "/api/auth/cadastro", null, json.writeValueAsString(cadastro), null);
@@ -641,7 +694,7 @@ class JambuApiApplicationTests {
         assertThat(login.headers().firstValue("Cache-Control")).hasValue("no-store");
         String token = json.readTree(login.body()).path("token").asString();
         var atualizado = http("PUT", "/api/usuarios/me", token,
-                json.writeValueAsString(new AtualizarContaRequest(nome, "novo_" + nome + "@example.test", "98988888888")), null);
+                json.writeValueAsString(new AtualizarContaRequest(nome, "novo_" + nome + "@example.test", "Nome novo", null)), null);
         assertThat(atualizado.statusCode()).isEqualTo(200);
         var meal = publicar(autor, "5");
         var terceiro = conta();
@@ -785,10 +838,10 @@ class JambuApiApplicationTests {
         assertThat(http("GET", "/api/meals/" + meal.id(), token, null, null).statusCode()).isEqualTo(200);
         assertThat(consultas.listar(leitor.id(), null, null, leitor.id(), null, 20).itens()).isEmpty();
         for (String campo : List.of("isPrivate", "privateAccount", "visibilidade")) {
-            var cadastro = (tools.jackson.databind.node.ObjectNode) json.valueToTree(new CadastroRequest("priv_teste", "priv@example.test", "98999999999", SENHA));
+            var cadastro = (tools.jackson.databind.node.ObjectNode) json.valueToTree(new CadastroRequest("priv_teste", "priv@example.test", NOME_TESTE, SENHA));
             cadastro.put(campo, true);
             assertThat(http("POST", "/api/auth/cadastro", null, json.writeValueAsString(cadastro), null).statusCode()).isEqualTo(400);
-            var atualizacao = (tools.jackson.databind.node.ObjectNode) json.valueToTree(new AtualizarContaRequest(leitor.username(), leitor.email(), leitor.celular()));
+            var atualizacao = (tools.jackson.databind.node.ObjectNode) json.valueToTree(new AtualizarContaRequest(leitor.username(), leitor.email(), leitor.nome(), leitor.bio()));
             atualizacao.put(campo, false);
             assertThat(http("PUT", "/api/usuarios/me", token, json.writeValueAsString(atualizacao), null).statusCode()).isEqualTo(400);
         }
@@ -1154,9 +1207,9 @@ class JambuApiApplicationTests {
         String tokenImpostor = auth.login(new LoginRequest(impostor.username(), SENHA)).token();
         String novoNome = "mod_" + UUID.randomUUID().toString().replace("-", "").substring(0, 10);
         assertThat(http("PUT", "/api/usuarios/me", tokenModerador,
-                json.writeValueAsString(new AtualizarContaRequest(novoNome, moderador.email(), moderador.celular())), null).statusCode()).isEqualTo(200);
+                json.writeValueAsString(new AtualizarContaRequest(novoNome, moderador.email(), moderador.nome(), moderador.bio())), null).statusCode()).isEqualTo(200);
         assertThat(http("PUT", "/api/usuarios/me", tokenImpostor,
-                json.writeValueAsString(new AtualizarContaRequest(moderador.username(), impostor.email(), impostor.celular())), null).statusCode()).isEqualTo(200);
+                json.writeValueAsString(new AtualizarContaRequest(moderador.username(), impostor.email(), impostor.nome(), impostor.bio())), null).statusCode()).isEqualTo(200);
         assertThat(http("GET", "/api/moderacao/fotos", tokenImpostor, null, null).statusCode()).isEqualTo(403);
         assertThat(http("GET", "/api/moderacao/fotos", tokenModerador, null, null).statusCode()).isEqualTo(200);
         UUID fotoDoImpostor = foto(impostor.id());
@@ -1165,13 +1218,13 @@ class JambuApiApplicationTests {
 
     /** Conta do moderador com o UUID fixo de jambu.fotos.moderadores (application-test.properties); nome aleatório. */
     private ContaResponse garantirModerador() {
-        var existente = jdbc.query("select id, username, email, celular from usuarios where id = ?",
+        var existente = jdbc.query("select id, username, email, nome, bio from usuarios where id = ?",
                 (rs, rowNum) -> new ContaResponse(UUID.fromString(rs.getString("id")), rs.getString("username"),
-                        rs.getString("email"), rs.getString("celular")), MODERADOR);
+                        rs.getString("email"), rs.getString("nome"), rs.getString("bio")), MODERADOR);
         if (!existente.isEmpty()) return existente.getFirst();
         var conta = conta();
         jdbc.update("update usuarios set id = ? where id = ?", MODERADOR, conta.id());
-        return new ContaResponse(MODERADOR, conta.username(), conta.email(), conta.celular());
+        return new ContaResponse(MODERADOR, conta.username(), conta.email(), conta.nome(), conta.bio());
     }
 
     private static byte[] gerarJpegTeste(int largura, int altura, Color cor) {
@@ -1277,7 +1330,7 @@ class JambuApiApplicationTests {
     }
     private ContaResponse conta() {
         String nome = "teste_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
-        return auth.cadastrar(new CadastroRequest(nome, nome + "@example.test", "98999999999", SENHA));
+        return auth.cadastrar(new CadastroRequest(nome, nome + "@example.test", NOME_TESTE, SENHA));
     }
     private MealRequest pedido(UUID autor, String... notas) {
         return new MealRequest(restaurante, Arrays.stream(notas).map(n -> new DishRequest(null, "Prato fictício", new BigDecimal(n))).toList(),
