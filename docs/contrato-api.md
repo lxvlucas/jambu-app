@@ -108,7 +108,8 @@ a timeline; mudanças em seguimentos/exclusões podem alterar as páginas seguin
 Username: 3–30 letras ASCII, números ou `_`. E-mail e username são normalizados
 para minúsculas e têm unicidade no banco. Nome: obrigatório, até 60 caracteres, guardado como
 digitado (só sem espaços nas pontas). Senha: 12–128 caracteres, sem normalização. **Não há mais
-celular** (V20, decisão 4 de 01/12): app antigo que ainda o envie tem o campo ignorado.
+celular** (V20, decisão 4 de 01/12). Como a API recusa campos desconhecidos
+(`fail-on-unknown-properties`), um app antigo que ainda envie `celular` recebe 400 `requisicao_invalida`.
 `PUT /api/usuarios/me` recebe username, email, nome e `bio` (opcional, até 160; ausente vira vazia),
 sem senha. A conta (`ContaResponse`) responde `{ "id", "username", "email", "nome", "bio" }`; o perfil
 público (`GET /api/usuarios/{id}`) traz `nome` e `bio`, nunca e-mail. Resumos de usuário (comentários,
