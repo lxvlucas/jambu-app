@@ -38,8 +38,9 @@ class ContratoOpenApiTest {
     void contratoVersionadoIgualAoGerado() throws Exception {
         JsonNode gerado = gerado();
         if (Boolean.getBoolean("jambu.openapi.regerar")) {
+            // Chaves em ordem alfabética: o schema de JsonNode vem de reflexão e muda de ordem a cada geração.
             Files.writeString(ARQUIVO, json.rebuild().enable(SerializationFeature.INDENT_OUTPUT).build()
-                    .writeValueAsString(gerado) + "\n", StandardCharsets.UTF_8);
+                    .writeValueAsString(ordenado(gerado)) + "\n", StandardCharsets.UTF_8);
         }
         assertThat(ARQUIVO).as("docs/openapi.json ausente: rode com -Djambu.openapi.regerar=true").exists();
         assertThat(json.readTree(Files.readString(ARQUIVO, StandardCharsets.UTF_8)))
@@ -66,9 +67,25 @@ class ContratoOpenApiTest {
         // Pedido: obrigatório só o que tem @NotNull/@NotBlank/@NotEmpty.
         assertThat(texto(schemas.path("MealRequest").path("required"))).containsExactlyInAnyOrder("restauranteId", "dishes");
         assertThat(texto(schemas.path("DishRequest").path("required"))).containsExactlyInAnyOrder("nome", "nota", "fotoId");
-        // NON_NULL: campo nulo some do JSON, então nada é obrigatório.
-        assertThat(schemas.path("MarcaReviewResponse").has("required")).isFalse();
+        // NON_NULL: o campo @Nullable some do JSON (opcional e sem "null"); o resto continua obrigatório.
+        assertThat(texto(schemas.path("MarcaReviewResponse").path("required"))).containsExactlyInAnyOrder("type", "start", "end");
+        assertThat(schemas.path("MarcaReviewResponse").path("properties").path("url").path("type").asString()).isEqualTo("string");
         assertThat(gerado().path("components").path("securitySchemes").has("bearer")).isTrue();
+    }
+
+    /** Cópia com as chaves de cada objeto em ordem alfabética (listas mantêm a ordem: ela tem significado). */
+    private JsonNode ordenado(JsonNode no) {
+        if (no.isObject()) {
+            var copia = json.createObjectNode();
+            new TreeSet<>(no.propertyNames()).forEach(chave -> copia.set(chave, ordenado(no.get(chave))));
+            return copia;
+        }
+        if (no.isArray()) {
+            var copia = json.createArrayNode();
+            no.forEach(item -> copia.add(ordenado(item)));
+            return copia;
+        }
+        return no;
     }
 
     private static List<String> texto(JsonNode lista) {
