@@ -33,7 +33,7 @@ campos desconhecidos são rejeitados no cadastro e na atualização.
 | `GET /api/usuarios/{id}/meals` | Meals ativas, por cursor |
 | `POST /api/usuarios/me/foto` | 201, multipart `arquivo`; envia/substitui foto 3:4 de perfil (`PENDENTE`) |
 | `DELETE /api/usuarios/me/foto` | 204, remove foto de perfil atual |
-| `POST /api/fotos` | 201, multipart `arquivo`; foto do post (T16), solta até entrar numa Meal por `fotoIds`; some em 24 h se não for usada |
+| `POST /api/fotos` | 201, multipart `arquivo`; foto de prato (V21), solta até entrar numa Meal pelo `fotoId` do prato; some em 24 h se não for usada |
 | `GET /api/fotos/{fotoId}` | Estado da foto (apenas autor ou moderador) |
 | `GET /api/fotos/{fotoId}/conteudo` | Binário `image/jpeg` da foto aprovada (`404` se não aprovada) |
 | `GET /api/fotos/{fotoId}/miniatura` | Binário `image/jpeg` 360×480 da foto aprovada (`404` se não aprovada) |
@@ -231,10 +231,9 @@ envio após falha de rede; use chave nova para uma nova publicação.
 {
   "restauranteId": "UUID_LOCAL_RETORNADO_PELA_SELECAO",
   "dishes": [
-    { "nome": "Arroz de cuxá", "nota": 4.5, "comeriaNovamente": true, "preco": 32.50 },
-    { "nome": "Peixe", "nota": 5 }
+    { "nome": "Arroz de cuxá", "nota": 4.5, "comeriaNovamente": true, "preco": 32.50, "fotoId": "UUID_DA_FOTO_CAPA" },
+    { "nome": "Peixe", "nota": 5, "fotoId": "UUID_DA_SEGUNDA_FOTO" }
   ],
-  "fotoIds": ["UUID_DA_FOTO_CAPA", "UUID_DA_SEGUNDA_FOTO"],
   "review": "Refeição de teste.",
   "comeriaNovamente": true,
   "modalidade": "PRESENCIAL",
@@ -252,11 +251,14 @@ por padrão; nomes até 150 caracteres; notas de 0,5 a 5 em passos de 0,5.
 Review até 2.000 caracteres por padrão. Não enviar `autorId`, `notaOverall`,
 instantes de auditoria, versão ou IDs de Dishes na criação.
 
-**`fotoIds` (T16) é obrigatório:** de 1 a 10 fotos enviadas antes por `POST /api/fotos`, sem repetir, na
-ordem de exibição (a 1ª é a capa). Cada foto tem de ser da própria pessoa, estar solta (enviada há menos
-de 24 h e ainda sem post) e não ter sido rejeitada. Qualquer foto fora disso (de outra conta, já usada,
-vencida, rejeitada ou inexistente) dá 400 `dados_invalidos` com a mesma mensagem, para não revelar se a
-foto de outra pessoa existe; nada é publicado. Duas publicações simultâneas com a mesma foto: só uma leva.
+**Foto por prato (V21, decisão 1 de 01/12):** cada Dish traz o seu `fotoId` (obrigatório), uma foto enviada
+antes por `POST /api/fotos`; a capa do post é a foto do 1º prato. A mesma foto em dois pratos dá 400
+"Use uma foto diferente em cada prato."; prato sem `fotoId` dá 400 com `campos[].campo = "dishes[i].fotoId"`.
+Cada foto tem de ser da própria pessoa, estar solta (enviada há menos de 24 h e ainda sem post) e não ter
+sido rejeitada. Qualquer foto fora disso (de outra conta, já usada, vencida, rejeitada ou inexistente) dá 400
+`dados_invalidos` com a mesma mensagem, para não revelar se a foto de outra pessoa existe; nada é publicado.
+Duas publicações simultâneas com a mesma foto: só uma leva. O antigo `fotoIds` do post não existe mais
+(enviado, dá 400: a API recusa campos desconhecidos).
 
 **Card único de Meal.** Publicar, editar, `GET /api/meals/{id}`, o feed, `/api/usuarios/{id}/meals`,
 `/api/restaurantes/{id}/meals` e a timeline devolvem o mesmo formato, montado para quem lê:
@@ -266,8 +268,8 @@ foto de outra pessoa existe; nada é publicado. Duas publicações simultâneas 
   "id": "UUID",
   "autor": { "id": "UUID", "username": "ana", "nome": "Ana", "avatar": { "id", "url", "urlMiniatura", "largura", "altura" } },
   "restaurante": { "id": "UUID", "nome": "Coisas do Pará", "bairro": "Cohajap", "categoria": "RESTAURANTE" },
-  "dishes": [{ "id", "nome", "nota", "comeriaNovamente", "preco" }],
-  "fotos": [{ "id", "url", "urlMiniatura", "largura": 1080, "altura": 1440 }],
+  "dishes": [{ "id", "nome", "nota", "comeriaNovamente", "preco",
+              "foto": { "id", "url", "urlMiniatura", "largura": 1080, "altura": 1440 } }],
   "notaOverall": 4.25, "review": "...", "comeriaNovamente": true, "modalidade": null, "dataRefeicao": "2026-10-19",
   "publicadaEm": "...", "editadaEm": null, "versao": 0,
   "curtidas": 2, "comentarios": 3, "curtidaPorMim": true, "seguindoAutor": false
@@ -276,12 +278,11 @@ foto de outra pessoa existe; nada é publicado. Duas publicações simultâneas 
 
 `autor.avatar` é a foto de perfil **aprovada** ou `null` (pendente/reprovada nunca aparece). O restaurante
 vem do catálogo do Jambu (nunca do Google); `nome`, `bairro` e `categoria` podem ser `null` em cadastros
-antigos. `fotos`: as aprovadas, na ordem do post (a 1ª é a capa), vazia enquanto nenhuma foi aprovada;
-`largura`/`altura` em pixels dão a proporção sem baixar a imagem. `comentarios` conta só os ativos.
+antigos. `dishes[i].foto`: a foto aprovada do prato, ou `null` enquanto não aprovada (ou em post antigo sem foto
+para o prato); a capa é `dishes[0].foto`. `largura`/`altura` em pixels dão a proporção sem baixar a imagem. `comentarios` conta só os ativos.
 `curtidaPorMim` e `seguindoAutor` dependem de quem lê; no próprio post `seguindoAutor` é `false`.
 O card é montado em lote (número de consultas constante por página). Não inclui contato, hash ou
-entidade JPA. Desde a T16 os dishes não têm
-mais `foto`: a foto é do post, e a marcação de quais dishes aparecem em cada foto vem na T17.
+entidade JPA.
 
 Repetição equivalente retorna 201 e a Meal **no estado atual** (igual ao `GET /api/meals/{id}`):
 o registro de idempotência guarda só a chave, o hash do pedido e o `resultado_id`, e a resposta é
@@ -298,9 +299,9 @@ Mantenha IDs de pratos existentes; novos pratos não têm ID; pratos omitidos s�
 removidos. Todos os IDs informados devem pertencer à Meal e não se repetir. O último
 Dish não pode ser removido. A ordem enviada é persistida.
 
-A edição também manda `fotoIds` (1 a 10): as fotos que o post já tem e, se quiser, fotos soltas novas, na
-ordem desejada. Dá para reordenar e trocar a capa; a foto do post que sai da lista é removida, com os
-arquivos. Foto de outro post ou fora das regras da publicação: 400 `dados_invalidos`. `DELETE
+A edição também manda o `fotoId` de cada prato: a foto que o prato já tem ou uma foto solta nova. Trocar a
+foto de um prato (ou trocar fotos entre pratos, ou reordenar pratos e com isso a capa) vale; a foto que deixa
+de estar em algum prato é removida, com os arquivos. Foto de outro post ou fora das regras da publicação: 400 `dados_invalidos`. `DELETE
 /api/fotos/{id}` de uma foto que está num post dá 409 `conflito`: ela sai pela edição. Excluir o post
 remove todas as fotos dele.
 
@@ -350,7 +351,7 @@ só esconde a foto, sem excluir o post.
 
 Com a moderação ligada, toda foto nasce `PENDENTE` com tarefa persistente em `tarefas_moderacao` vinculada ao
 `hash_conteudo` (SHA-256 do JPEG normalizado) e `versao_politica`. Somente `APROVADA`
-aparece em `PerfilResponse.foto` e em `MealResponse.fotos` (`{ "id": "...", "url": "/api/fotos/.../conteudo", "urlMiniatura": "/api/fotos/.../miniatura" }`)
+aparece em `PerfilResponse.foto` e em `MealResponse.dishes[i].foto` (`{ "id": "...", "url": "/api/fotos/.../conteudo", "urlMiniatura": "/api/fotos/.../miniatura" }`)
 e libera `/conteudo` e `/miniatura`. Substituir foto cria novo registro/arquivo e invalida
 a versão anterior. Falhas técnicas do provedor de moderação nunca aprovam fotos: aplicam
 retentativa com backoff e, ao atingir o limite de tentativas, encaminham para `EM_REVISAO`.

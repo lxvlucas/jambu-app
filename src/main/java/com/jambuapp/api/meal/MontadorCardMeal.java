@@ -31,13 +31,14 @@ class MontadorCardMeal {
         var autores = meals.stream().map(m -> m.getAutor().getId()).collect(java.util.stream.Collectors.toSet());
         var avatares = fotos.avataresAprovados(autores);
         var seguidos = seguimentos.seguidosEntre(leitor, autores);
-        var fotosPorMeal = fotos.aprovadasPorMeal(ids);
+        var fotosDosPratos = fotos.aprovadasPorId(meals.stream().flatMap(m -> m.getDishes().stream())
+                .map(Dish::getFotoId).filter(Objects::nonNull).toList());
         var curtidasPorMeal = curtidas.resumos(leitor, ids);
         var comentariosPorMeal = comentarios.totais(ids);
         return meals.stream().map(m -> {
             var c = curtidasPorMeal.getOrDefault(m.getId(), SEM_CURTIDAS);
             var autor = m.getAutor().getId();
-            return MealResponse.de(m, avatares.get(autor), fotosPorMeal.getOrDefault(m.getId(), List.of()), c.quantidade(),
+            return MealResponse.de(m, avatares.get(autor), fotosDosPratos, c.quantidade(),
                     comentariosPorMeal.getOrDefault(m.getId(), 0L), c.curtidaPorMim(), seguidos.contains(autor));
         }).toList();
     }

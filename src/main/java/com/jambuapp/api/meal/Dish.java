@@ -23,6 +23,9 @@ public class Dish {
     private boolean comeriaNovamente;
     @Column(precision = 8, scale = 2)
     private BigDecimal preco;
+    /** Foto do prato (V21); nula só em posts antigos com menos fotos que pratos. */
+    @Column(name = "foto_id")
+    private UUID fotoId;
     protected Dish() {}
     Dish(Meal meal, DishRequest item) {
         this.meal = meal;
@@ -37,6 +40,7 @@ public class Dish {
         this.nota = item.nota();
         this.comeriaNovamente = Boolean.TRUE.equals(item.comeriaNovamente());
         this.preco = item.preco();
+        this.fotoId = item.fotoId();
     }
     public static void validarNota(BigDecimal nota) {
         if (nota == null || nota.compareTo(new BigDecimal("0.5")) < 0 || nota.compareTo(new BigDecimal("5")) > 0
@@ -46,6 +50,7 @@ public class Dish {
     void desassociar() { this.meal = null; }
     void ordenar(int ordem) { this.ordem = ordem; }
     public Meal getMeal() { return meal; }
+    public UUID getFotoId() { return fotoId; }
     public UUID getId() { return id; }
     public String getNome() { return nome; }
     public BigDecimal getNota() { return nota; }

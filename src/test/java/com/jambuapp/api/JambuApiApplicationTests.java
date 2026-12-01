@@ -192,10 +192,10 @@ class JambuApiApplicationTests {
         // "não comeria" (a pessoa pode ter esquecido), então ausente vira false e nunca fica nulo. Preço continua opcional.
         UUID autor = conta().id();
         var pedido = new MealRequest(restaurante, List.of(
-                new DishRequest(null, "Tacacá", new BigDecimal("4.5"), true, new BigDecimal("32.5")),
-                new DishRequest(null, "Pato no tucupi", new BigDecimal("4"), false, null),
-                new DishRequest(null, "Suco de cupuaçu", new BigDecimal("5"), null, null)),
-                List.of(foto(autor)), null, null, null, null, null);
+                new DishRequest(null, "Tacacá", new BigDecimal("4.5"), true, new BigDecimal("32.5"), foto(autor)),
+                new DishRequest(null, "Pato no tucupi", new BigDecimal("4"), false, null, foto(autor)),
+                new DishRequest(null, "Suco de cupuaçu", new BigDecimal("5"), null, null, foto(autor))),
+                null, null, null, null, null);
         var meal = meals.publicar(autor, "dish-completo", pedido);
         assertThat(meal.comeriaNovamente()).isFalse();
         assertThat(meal.dishes()).extracting(MealResponse.DishResponse::comeriaNovamente).containsExactly(true, false, false);
@@ -212,10 +212,10 @@ class JambuApiApplicationTests {
                 order by table_name""", String.class)).containsExactly("dishes", "meals");
         assertThat(linhas.get(1).get("preco")).isNull();
         // Pedido sem os campos novos continua com o mesmo JSON de antes (hash de idempotência estável).
-        assertThat(json.writeValueAsString(new DishRequest(null, "Prato", new BigDecimal("4.5"))))
+        assertThat(json.writeValueAsString(new DishRequest(null, "Prato", new BigDecimal("4.5"), UUID.randomUUID())))
                 .doesNotContain("comeriaNovamente", "preco");
         assertThatThrownBy(() -> meals.publicar(autor, "preco-negativo", new MealRequest(restaurante,
-                List.of(new DishRequest(null, "Prato", new BigDecimal("4"), null, new BigDecimal("-1"))), List.of(foto(autor)),
+                List.of(new DishRequest(null, "Prato", new BigDecimal("4"), null, new BigDecimal("-1"), foto(autor))),
                 null, null, null, null, null)))
                 .isInstanceOf(RegraNegocioException.class);
     }
@@ -263,7 +263,7 @@ class JambuApiApplicationTests {
         UUID lugar = cadastros.cadastrar(seguido.id(), UUID.randomUUID().toString(), new CadastroRestauranteRequest(nomeLugar,
                 -2.53, -44.30, CategoriaRestaurante.RESTAURANTE, null, null, Set.of())).restaurante().id();
         var doSeguido = meals.publicar(seguido.id(), UUID.randomUUID().toString(), new MealRequest(lugar,
-                List.of(new DishRequest(null, "Prato do feed", new BigDecimal("4.5"))), List.of(foto(seguido.id())),
+                List.of(new DishRequest(null, "Prato do feed", new BigDecimal("4.5"), foto(seguido.id()))),
                 null, null, null, null, null));
         var doOutro = publicar(outro.id(), "3");
         String token = auth.login(new LoginRequest(eu.username(), SENHA)).token();
@@ -411,7 +411,7 @@ class JambuApiApplicationTests {
         UUID lugar = cadastros.cadastrar(autor.id(), UUID.randomUUID().toString(), new CadastroRestauranteRequest(nomeLugar,
                 -2.53, -44.30, CategoriaRestaurante.LANCHONETE, null, null, Set.of())).restaurante().id();
         var post = meals.publicar(autor.id(), UUID.randomUUID().toString(), new MealRequest(lugar,
-                List.of(new DishRequest(null, "Prato do card", new BigDecimal("4"))), List.of(foto(autor.id())),
+                List.of(new DishRequest(null, "Prato do card", new BigDecimal("4"), foto(autor.id()))),
                 null, null, null, null, null));
         String token = auth.login(new LoginRequest(leitor.username(), SENHA)).token();
         http("PUT", "/api/meals/" + post.id() + "/curtida", token, null, null);
@@ -442,14 +442,13 @@ class JambuApiApplicationTests {
         UUID fotoPerfil = fotoService.enviarPerfilBytes(autor.id(), JPEG_TESTE).id();
         UUID fotoPost = fotoService.enviarSoltaBytes(autor.id(), JPEG_TESTE).id();
         var post = meals.publicar(autor.id(), UUID.randomUUID().toString(), new MealRequest(restaurante,
-                List.of(new DishRequest(null, "Prato", new BigDecimal("4"))), List.of(fotoPost), null, null, null, null, null));
+                List.of(new DishRequest(null, "Prato", new BigDecimal("4"), fotoPost)), null, null, null, null, null));
         String token = auth.login(new LoginRequest(leitor.username(), SENHA)).token();
         String tokenAutor = auth.login(new LoginRequest(autor.username(), SENHA)).token();
 
         var pendente = card(token, post.id());
         assertThat(pendente.path("autor").path("avatar").isNull()).isTrue();
-        assertThat(pendente.path("fotos").isArray()).isTrue();
-        assertThat(pendente.path("fotos").isEmpty()).isTrue();
+        assertThat(pendente.path("dishes").get(0).path("foto").isNull()).isTrue();
         assertThat(pendente.path("seguindoAutor").asBoolean()).isFalse();
 
         processadorModeracao.processarLote();
@@ -457,9 +456,9 @@ class JambuApiApplicationTests {
         var aprovado = card(token, post.id());
         assertThat(aprovado.path("autor").path("avatar").path("id").asString()).isEqualTo(fotoPerfil.toString());
         assertThat(aprovado.path("autor").path("avatar").path("url").asString()).isEqualTo("/api/fotos/" + fotoPerfil + "/conteudo");
-        assertThat(aprovado.path("fotos").get(0).path("id").asString()).isEqualTo(fotoPost.toString());
-        assertThat(aprovado.path("fotos").get(0).path("largura").asInt()).isEqualTo(600);
-        assertThat(aprovado.path("fotos").get(0).path("altura").asInt()).isEqualTo(800);
+        assertThat(aprovado.path("dishes").get(0).path("foto").path("id").asString()).isEqualTo(fotoPost.toString());
+        assertThat(aprovado.path("dishes").get(0).path("foto").path("largura").asInt()).isEqualTo(600);
+        assertThat(aprovado.path("dishes").get(0).path("foto").path("altura").asInt()).isEqualTo(800);
         assertThat(aprovado.path("seguindoAutor").asBoolean()).isTrue();
         // O próprio post nunca é "seguindo"; deixar de seguir volta a false.
         assertThat(card(tokenAutor, post.id()).path("seguindoAutor").asBoolean()).isFalse();
@@ -483,18 +482,88 @@ class JambuApiApplicationTests {
     }
 
     @Test
+    void publicaUmaFotoPorPratoNaOrdemDosPratosEACapaEOPrimeiro() throws Exception {
+        // Decisão 1 (01/12): cada prato tem a sua foto; a capa do post é a foto do 1º prato. A ordem é a dos pratos.
+        var autor = conta();
+        String token = auth.login(new LoginRequest(autor.username(), SENHA)).token();
+        var fotos = fotosAprovadas(autor.id(), 2);
+        var resposta = http("POST", "/api/meals", token, json.writeValueAsString(pedidoPorPrato(null,
+                List.of(prato(null, "Primeiro", "4", fotos.get(1)), prato(null, "Segundo", "5", fotos.get(0))))), "prato-foto-1");
+        assertThat(resposta.statusCode()).isEqualTo(201);
+        var card = json.readTree(resposta.body());
+        assertThat(card.has("fotos")).isFalse();
+        assertThat(card.path("dishes").get(0).path("foto").path("id").asString()).isEqualTo(fotos.get(1).toString());
+        assertThat(card.path("dishes").get(0).path("foto").path("largura").asInt()).isEqualTo(600);
+        assertThat(card.path("dishes").get(1).path("foto").path("id").asString()).isEqualTo(fotos.get(0).toString());
+    }
+
+    @Test
+    void mesmaFotoEmDoisPratosOuPratoSemFotoRecusaSemPublicar() throws Exception {
+        var autor = conta();
+        String token = auth.login(new LoginRequest(autor.username(), SENHA)).token();
+        UUID uma = fotosAprovadas(autor.id(), 1).getFirst();
+        var repetida = http("POST", "/api/meals", token, json.writeValueAsString(pedidoPorPrato(null,
+                List.of(prato(null, "Um", "4", uma), prato(null, "Dois", "4", uma)))), "repetida");
+        assertThat(repetida.statusCode()).isEqualTo(400);
+        assertThat(json.readTree(repetida.body()).path("detail").asString()).isEqualTo("Use uma foto diferente em cada prato.");
+        var semFoto = http("POST", "/api/meals", token, json.writeValueAsString(pedidoPorPrato(null,
+                List.of(prato(null, "Um", "4", uma), prato(null, "Dois", "4", null)))), "sem-foto");
+        assertThat(semFoto.statusCode()).isEqualTo(400);
+        assertThat(json.readTree(semFoto.body()).path("campos").findValuesAsString("campo")).contains("dishes[1].fotoId");
+        assertThat(totalMeals(autor.id())).isZero();
+    }
+
+    @Test
+    void edicaoTrocaAFotoDeUmPratoERemoveSoAAntiga() throws Exception {
+        var autor = conta();
+        var leitor = conta();
+        String token = auth.login(new LoginRequest(autor.username(), SENHA)).token();
+        String tokenLeitor = auth.login(new LoginRequest(leitor.username(), SENHA)).token();
+        var fotos = fotosAprovadas(autor.id(), 3);
+        var criado = json.readTree(http("POST", "/api/meals", token, json.writeValueAsString(pedidoPorPrato(null,
+                List.of(prato(null, "Um", "4", fotos.get(0)), prato(null, "Dois", "5", fotos.get(1))))), "edicao-foto").body());
+        UUID mealId = UUID.fromString(criado.path("id").asString());
+        UUID prato1 = UUID.fromString(criado.path("dishes").get(0).path("id").asString());
+        UUID prato2 = UUID.fromString(criado.path("dishes").get(1).path("id").asString());
+        var edicao = pedidoPorPrato(criado.path("versao").asLong(),
+                List.of(prato(prato1, "Um", "4", fotos.get(0)), prato(prato2, "Dois", "5", fotos.get(2))));
+        var editado = http("PUT", "/api/meals/" + mealId, token, json.writeValueAsString(edicao), null);
+        assertThat(editado.statusCode()).isEqualTo(200);
+        var card = card(tokenLeitor, mealId);
+        assertThat(card.path("dishes").get(0).path("foto").path("id").asString()).isEqualTo(fotos.get(0).toString());
+        assertThat(card.path("dishes").get(1).path("foto").path("id").asString()).isEqualTo(fotos.get(2).toString());
+        assertThat(httpBytes("/api/fotos/" + fotos.get(1) + "/conteudo", tokenLeitor).statusCode()).isEqualTo(404);
+        assertThat(httpBytes("/api/fotos/" + fotos.get(0) + "/conteudo", tokenLeitor).statusCode()).isEqualTo(200);
+    }
+
+    @Test
+    void fotoPendenteDoPratoNaoApareceParaQuemLe() throws Exception {
+        var autor = conta();
+        var leitor = conta();
+        String token = auth.login(new LoginRequest(autor.username(), SENHA)).token();
+        UUID aprovada = fotosAprovadas(autor.id(), 1).getFirst();
+        UUID pendente = foto(autor.id());
+        var criado = json.readTree(http("POST", "/api/meals", token, json.writeValueAsString(pedidoPorPrato(null,
+                List.of(prato(null, "Um", "4", aprovada), prato(null, "Dois", "5", pendente)))), "pendente").body());
+        String tokenLeitor = auth.login(new LoginRequest(leitor.username(), SENHA)).token();
+        var card = card(tokenLeitor, UUID.fromString(criado.path("id").asString()));
+        assertThat(card.path("dishes").get(0).path("foto").path("id").asString()).isEqualTo(aprovada.toString());
+        assertThat(card.path("dishes").get(1).path("foto").isNull()).isTrue();
+    }
+
+    @Test
     void dataDaRefeicaoNoFuturoERecusadaNaPublicacaoENaEdicao() {
         // AGORA = 19/10/2026 12:00 em São Luís.
         UUID autor = conta().id();
-        var futuro = new MealRequest(restaurante, List.of(new DishRequest(null, "Prato", new BigDecimal("4"))),
-                List.of(foto(autor)), null, true, null, java.time.LocalDate.of(2026, 10, 20), null);
+        var futuro = new MealRequest(restaurante, List.of(new DishRequest(null, "Prato", new BigDecimal("4"), foto(autor))),
+                null, true, null, java.time.LocalDate.of(2026, 10, 20), null);
         assertThatThrownBy(() -> meals.publicar(autor, "futuro", futuro))
                 .isInstanceOfSatisfying(RegraNegocioException.class, ex -> assertThat(ex.getMessage()).contains("futuro"));
-        var hoje = meals.publicar(autor, "hoje", new MealRequest(restaurante, List.of(new DishRequest(null, "Prato", new BigDecimal("4"))),
-                List.of(foto(autor)), null, true, null, java.time.LocalDate.of(2026, 10, 19), null));
+        var hoje = meals.publicar(autor, "hoje", new MealRequest(restaurante, List.of(new DishRequest(null, "Prato", new BigDecimal("4"), foto(autor))),
+                null, true, null, java.time.LocalDate.of(2026, 10, 19), null));
         assertThat(hoje.dataRefeicao()).isEqualTo(java.time.LocalDate.of(2026, 10, 19));
         assertThatThrownBy(() -> meals.editar(autor, hoje.id(), new MealRequest(restaurante,
-                List.of(new DishRequest(hoje.dishes().getFirst().id(), "Prato", new BigDecimal("4"))), fotosDa(hoje.id()), null, true, null,
+                List.of(new DishRequest(hoje.dishes().getFirst().id(), "Prato", new BigDecimal("4"), fotosDa(hoje.id()).getFirst())), null, true, null,
                 java.time.LocalDate.of(2026, 10, 25), hoje.versao())))
                 .isInstanceOf(RegraNegocioException.class);
     }
@@ -533,8 +602,8 @@ class JambuApiApplicationTests {
         var edicao = editar(meal, restaurante, "3");
         assertThatThrownBy(() -> meals.editar(terceiro, meal.id(), edicao)).isInstanceOf(RegraNegocioException.class);
         assertThatThrownBy(() -> meals.excluir(terceiro, meal.id())).isInstanceOf(RegraNegocioException.class);
-        var estranha = new MealRequest(restaurante, List.of(new DishRequest(outraMeal.dishes().getFirst().id(), "Prato", new BigDecimal("3"))),
-                fotosDa(meal.id()), null, true, null, null, meal.versao());
+        var estranha = new MealRequest(restaurante, List.of(new DishRequest(outraMeal.dishes().getFirst().id(), "Prato", new BigDecimal("3"),
+                fotosDa(meal.id()).getFirst())), null, true, null, null, meal.versao());
         assertThatThrownBy(() -> meals.editar(autor, meal.id(), estranha)).isInstanceOf(RegraNegocioException.class);
         var alterada = meals.editar(autor, meal.id(), edicao);
         assertThat(alterada.versao()).isGreaterThan(meal.versao());
@@ -573,7 +642,8 @@ class JambuApiApplicationTests {
         var base = pedido(autor, "5");
         for (int i = 0; i < 6; i++) {
             // Cada post usa uma foto própria: a mesma foto não entra em dois posts (T16).
-            var passado = new MealRequest(restaurante, base.dishes(), List.of(foto(autor)), null, true, null, LocalDate.of(2025, 1, 1), null);
+            var passado = new MealRequest(restaurante, List.of(new DishRequest(null, "Prato", new BigDecimal("5"), foto(autor))),
+                    null, true, null, LocalDate.of(2025, 1, 1), null);
             assertThat(meals.publicar(autor, "antes-" + i, passado).dataRefeicao()).isEqualTo(LocalDate.of(2025, 1, 1));
         }
         assertThat(publicar(autor, "1").dataRefeicao()).isEqualTo(LocalDate.of(2026, 10, 19));
@@ -616,10 +686,10 @@ class JambuApiApplicationTests {
     void falhaDePublicacaoNaoPersisteMealEPayloadInvalidoNaoChegaAoBanco() {
         UUID autor = conta().id();
         var base = pedido(autor, "5");
-        var invalida = new MealRequest(UUID.randomUUID(), base.dishes(), base.fotoIds(), null, true, null, null, null);
+        var invalida = new MealRequest(UUID.randomUUID(), base.dishes(), null, true, null, null, null);
         assertThatThrownBy(() -> meals.publicar(autor, "falha", invalida)).isInstanceOf(RegraNegocioException.class);
         assertThatThrownBy(() -> publicar(autor, "0.75")).isInstanceOf(RegraNegocioException.class);
-        assertThatThrownBy(() -> meals.publicar(autor, "sem-dishes", new MealRequest(restaurante, List.of(), base.fotoIds(), null, true, null, null, null)))
+        assertThatThrownBy(() -> meals.publicar(autor, "sem-dishes", new MealRequest(restaurante, List.of(), null, true, null, null, null)))
                 .isInstanceOf(RegraNegocioException.class);
         assertThat(totalMeals(autor)).isZero();
         assertThat(meals.publicar(autor, "falha", base)).isNotNull();
@@ -669,9 +739,9 @@ class JambuApiApplicationTests {
         var primeiro = meal.dishes().getFirst();
         var segundo = meal.dishes().getLast();
         var request = new MealRequest(restaurante, List.of(
-                new DishRequest(segundo.id(), segundo.nome(), segundo.nota()),
-                new DishRequest(null, "Novo", new BigDecimal("3")),
-                new DishRequest(primeiro.id(), primeiro.nome(), primeiro.nota())), fotosDa(meal.id()), null, true, null, null, meal.versao());
+                new DishRequest(segundo.id(), segundo.nome(), segundo.nota(), fotoDoPrato(segundo.id())),
+                new DishRequest(null, "Novo", new BigDecimal("3"), foto(autor)),
+                new DishRequest(primeiro.id(), primeiro.nome(), primeiro.nota(), fotoDoPrato(primeiro.id()))), null, true, null, null, meal.versao());
         meals.editar(autor, meal.id(), request);
         var persistida = consultas.consultar(autor, meal.id());
         assertThat(persistida.dishes()).hasSize(3);
@@ -924,16 +994,16 @@ class JambuApiApplicationTests {
         UUID fotoPostId = UUID.fromString(json.readTree(uploadPost.body()).path("id").asString());
         String hash1 = jdbc.queryForObject("select hash_conteudo from fotos where id = ?", String.class, fotoPostId);
         var meal = meals.publicar(autor.id(), UUID.randomUUID().toString(), new MealRequest(restaurante,
-                List.of(new DishRequest(null, "Prato", new BigDecimal("4.5"))), List.of(fotoPostId), null, true, null, null, null));
+                List.of(new DishRequest(null, "Prato", new BigDecimal("4.5"), fotoPostId)), null, true, null, null, null));
         assertThat(http("DELETE", "/api/fotos/" + fotoPostId, tokenLeitor, null, null).statusCode()).isEqualTo(403);
 
         // Enquanto PENDENTE, conteúdo e miniatura retornam 404 e perfis/Meals não expõem foto.
-        assertThat(meal.fotos()).isEmpty();
+        assertThat(fotosDoCard(meal)).isEmpty();
         assertThat(httpBytes("/api/fotos/" + fotoPerfilId + "/conteudo", tokenAutor).statusCode()).isEqualTo(404);
         assertThat(httpBytes("/api/fotos/" + fotoPostId + "/conteudo", tokenLeitor).statusCode()).isEqualTo(404);
         assertThat(httpBytes("/api/fotos/" + fotoPostId + "/miniatura", tokenLeitor).statusCode()).isEqualTo(404);
         assertThat(usuarios.consultar(autor.id()).foto()).isNull();
-        assertThat(consultas.consultar(autor.id(), meal.id()).fotos()).isEmpty();
+        assertThat(fotosDoCard(consultas.consultar(autor.id(), meal.id()))).isEmpty();
         assertThat(http("GET", "/api/fotos/" + fotoPostId, tokenLeitor, null, null).statusCode()).isEqualTo(403);
         assertThat(http("GET", "/api/fotos/" + fotoPostId, tokenAutor, null, null).statusCode()).isEqualTo(200);
 
@@ -941,7 +1011,7 @@ class JambuApiApplicationTests {
         processadorModeracao.processarLote();
         assertThat(usuarios.consultar(autor.id()).foto()).isNotNull();
         assertThat(usuarios.consultar(autor.id()).foto().id()).isEqualTo(fotoPerfilId);
-        assertThat(consultas.consultar(autor.id(), meal.id()).fotos()).singleElement().satisfies(f -> {
+        assertThat(fotosDoCard(consultas.consultar(autor.id(), meal.id()))).singleElement().satisfies(f -> {
             assertThat(f.id()).isEqualTo(fotoPostId);
             assertThat(f.url()).isEqualTo("/api/fotos/" + fotoPostId + "/conteudo");
             assertThat(f.urlMiniatura()).isEqualTo("/api/fotos/" + fotoPostId + "/miniatura");
@@ -961,9 +1031,9 @@ class JambuApiApplicationTests {
                 gerarJpegTeste(750, 1000, new Color(200, 60, 40))).body()).path("id").asString());
         assertThat(jdbc.queryForObject("select hash_conteudo from fotos where id = ?", String.class, novaFotoId)).isNotEqualTo(hash1);
         var editada = meals.editar(autor.id(), meal.id(), new MealRequest(restaurante,
-                List.of(new DishRequest(meal.dishes().getFirst().id(), "Prato", new BigDecimal("4.5"))), List.of(novaFotoId),
+                List.of(new DishRequest(meal.dishes().getFirst().id(), "Prato", new BigDecimal("4.5"), novaFotoId)),
                 null, true, null, null, meal.versao()));
-        assertThat(editada.fotos()).isEmpty();
+        assertThat(fotosDoCard(editada)).isEmpty();
         assertThat(httpBytes("/api/fotos/" + fotoPostId + "/conteudo", tokenLeitor).statusCode()).isEqualTo(404);
         assertThat(armazenamentoFotos.existe(chaveAntiga)).isFalse();
         assertThat(jdbc.queryForObject("select status from fotos where id = ?", String.class, fotoPostId)).isEqualTo("REMOVIDA");
@@ -971,20 +1041,18 @@ class JambuApiApplicationTests {
     }
 
     @Test
-    void publicarExigeDeUmaADezFotosSoltasDaPropriaPessoaNaOrdemEnviada() throws Exception {
-        // T16 (RN-10, AC3, decisão de 25/10): pelo menos 1 e até 10 fotos; a 1ª é a capa. Foto de outra conta,
-        // já usada, vencida, rejeitada ou inexistente: a mesma recusa, sem revelar se a foto existe.
+    void publicarExigeUmaFotoSoltaDaPropriaPessoaEmCadaPratoNaOrdemDosPratos() throws Exception {
+        // V21 (decisão 1, 01/12): cada prato leva a sua foto; a 1ª é a capa. Foto de outra conta, já usada, vencida,
+        // rejeitada ou inexistente: a mesma recusa, sem revelar se a foto existe.
         UUID autor = conta().id();
         UUID outro = conta().id();
         java.util.function.Function<List<UUID>, MealRequest> com = fotos -> new MealRequest(restaurante,
-                List.of(new DishRequest(null, "Prato", new BigDecimal("4"))), fotos, null, true, null, null, null);
-        assertThatThrownBy(() -> meals.publicar(autor, "sem-foto", com.apply(List.of()))).isInstanceOf(RegraNegocioException.class);
-        List<UUID> onze = new ArrayList<>();
-        for (int i = 0; i < 11; i++) onze.add(foto(autor));
-        assertThatThrownBy(() -> meals.publicar(autor, "onze", com.apply(onze))).isInstanceOf(RegraNegocioException.class);
+                fotos.stream().map(f -> new DishRequest(null, "Prato", new BigDecimal("4"), f)).toList(), null, true, null, null, null);
+        var semFoto = new MealRequest(restaurante, List.of(new DishRequest(null, "Prato", new BigDecimal("4"), null)), null, true, null, null, null);
+        assertThatThrownBy(() -> meals.publicar(autor, "sem-foto", semFoto)).isInstanceOf(RegraNegocioException.class);
         UUID repetida = foto(autor);
-        assertThatThrownBy(() -> meals.publicar(autor, "repetida", com.apply(List.of(repetida, repetida))))
-                .isInstanceOf(RegraNegocioException.class);
+        assertThat(mensagem(() -> meals.publicar(autor, "repetida", com.apply(List.of(repetida, repetida)))))
+                .isEqualTo("Use uma foto diferente em cada prato.");
         String recusa = mensagem(() -> meals.publicar(autor, "de-outro", com.apply(List.of(foto(outro)))));
         assertThat(mensagem(() -> meals.publicar(autor, "inexistente", com.apply(List.of(UUID.randomUUID()))))).isEqualTo(recusa);
         UUID rejeitada = foto(autor);
@@ -995,13 +1063,15 @@ class JambuApiApplicationTests {
         assertThat(mensagem(() -> meals.publicar(autor, "vencida", com.apply(List.of(vencida))))).isEqualTo(recusa);
         assertThat(totalMeals(autor)).isZero();
 
-        var dez = onze.subList(0, 10);
-        clock.agora = AGORA.plus(Duration.ofHours(1));
+        clock.agora = AGORA.plus(Duration.ofHours(25));
+        List<UUID> dez = new ArrayList<>();
+        for (int i = 0; i < 10; i++) dez.add(foto(autor));
         var meal = meals.publicar(autor, "dez", com.apply(dez));
         assertThat(fotosDa(meal.id())).containsExactlyElementsOf(dez);
+        assertThat(meal.dishes().stream().map(d -> fotoDoPrato(d.id())).toList()).containsExactlyElementsOf(dez);
         assertThat(mensagem(() -> meals.publicar(autor, "ja-usada", com.apply(List.of(dez.getFirst()))))).isEqualTo(recusa);
         jdbc.update("update fotos set status = 'APROVADA' where id in (select id from fotos_meal where meal_id = ?)", meal.id());
-        assertThat(consultas.consultar(autor, meal.id()).fotos()).extracting(FotoPublicaResponse::id).containsExactlyElementsOf(dez);
+        assertThat(fotosDoCard(consultas.consultar(autor, meal.id()))).extracting(FotoPublicaResponse::id).containsExactlyElementsOf(dez);
         // Duas publicações simultâneas com a mesma foto: só uma leva a foto.
         UUID disputada = foto(autor);
         var resultados = paralelo(2, i -> {
@@ -1017,30 +1087,38 @@ class JambuApiApplicationTests {
     }
 
     @Test
-    void edicaoReordenaTrocaERemoveFotosEExclusaoEncerraTodas() throws Exception {
+    void edicaoTrocaFotoDePratoTrocaFotosEntrePratosERemoveAQueSaiEExclusaoEncerraTodas() throws Exception {
         UUID autor = conta().id();
         // f2 mantém a tarefa de moderação ativa, para conferir que ela é cancelada quando a foto sai.
         UUID f1 = foto(autor), f2 = fotoService.enviarSoltaBytes(autor, JPEG_TESTE).id(), f3 = foto(autor);
-        var meal = meals.publicar(autor, UUID.randomUUID().toString(), new MealRequest(restaurante,
-                List.of(new DishRequest(null, "Prato", new BigDecimal("5"))), List.of(f1, f2), null, true, null, null, null));
+        var meal = meals.publicar(autor, UUID.randomUUID().toString(), new MealRequest(restaurante, List.of(
+                new DishRequest(null, "Um", new BigDecimal("5"), f1), new DishRequest(null, "Dois", new BigDecimal("4"), f2)),
+                null, true, null, null, null));
+        UUID d1 = meal.dishes().get(0).id(), d2 = meal.dishes().get(1).id();
         var outraMeal = publicar(autor, "4");
         String chave2 = jdbc.queryForObject("select chave_arquivo from fotos where id = ?", String.class, f2);
-        java.util.function.BiFunction<List<UUID>, Long, MealRequest> com = (fotos, versao) -> new MealRequest(restaurante,
-                List.of(new DishRequest(meal.dishes().getFirst().id(), "Prato", new BigDecimal("5"))), fotos, null, true, null, null, versao);
-        // Sem foto ou com foto de outro post: recusa, sem mexer nas fotos.
-        assertThatThrownBy(() -> meals.editar(autor, meal.id(), com.apply(List.of(), meal.versao()))).isInstanceOf(RegraNegocioException.class);
-        assertThatThrownBy(() -> meals.editar(autor, meal.id(), com.apply(List.of(fotosDa(outraMeal.id()).getFirst()), meal.versao())))
+        java.util.function.BiFunction<List<UUID>, Long, MealRequest> com = (fotos, versao) -> new MealRequest(restaurante, List.of(
+                new DishRequest(d1, "Um", new BigDecimal("5"), fotos.get(0)), new DishRequest(d2, "Dois", new BigDecimal("4"), fotos.get(1))),
+                null, true, null, null, versao);
+        // Foto de outro post: recusa, sem mexer nas fotos.
+        assertThatThrownBy(() -> meals.editar(autor, meal.id(), com.apply(List.of(f1, fotosDa(outraMeal.id()).getFirst()), meal.versao())))
                 .isInstanceOf(RegraNegocioException.class);
+        // Foto inexistente na edição: a mesma recusa de "foto de outra conta", sem erro de banco (não revela se existe).
+        String recusa = mensagem(() -> meals.editar(autor, meal.id(), com.apply(List.of(f1, foto(conta().id())), meal.versao())));
+        assertThat(mensagem(() -> meals.editar(autor, meal.id(), com.apply(List.of(f1, UUID.randomUUID()), meal.versao()))))
+                .isEqualTo(recusa);
         assertThat(fotosDa(meal.id())).containsExactly(f1, f2);
-        // Nova capa (f3), f1 vai para 2º e f2 sai: removida, com a tarefa cancelada e os arquivos apagados.
+        // O 1º prato ganha f3 (nova capa), o 2º passa a usar f1 e f2 sai: removida, com a tarefa cancelada e os arquivos apagados.
         var editada = meals.editar(autor, meal.id(), com.apply(List.of(f3, f1), meal.versao()));
         assertThat(fotosDa(meal.id())).containsExactly(f3, f1);
+        assertThat(List.of(fotoDoPrato(d1), fotoDoPrato(d2))).containsExactly(f3, f1);
         assertThat(jdbc.queryForObject("select status from fotos where id = ?", String.class, f2)).isEqualTo("REMOVIDA");
         assertThat(jdbc.queryForObject("select estado from tarefas_moderacao where foto_id = ?", String.class, f2)).isEqualTo("CANCELADA");
         assertThat(armazenamentoFotos.existe(chave2)).isFalse();
-        // Só trocar a ordem também vale (a posição única por post só é conferida no fim da transação).
+        // Os dois pratos trocam de foto entre si (as unicidades só são conferidas no fim da transação).
         meals.editar(autor, meal.id(), com.apply(List.of(f1, f3), editada.versao()));
         assertThat(fotosDa(meal.id())).containsExactly(f1, f3);
+        assertThat(List.of(fotoDoPrato(d1), fotoDoPrato(d2))).containsExactly(f1, f3);
         // Excluir o post remove todas as fotos dele e limpa os arquivos.
         String chave1 = jdbc.queryForObject("select chave_arquivo from fotos where id = ?", String.class, f1);
         meals.excluir(autor, meal.id());
@@ -1170,7 +1248,8 @@ class JambuApiApplicationTests {
         String tokenAdmin = auth.login(new LoginRequest(garantirModerador().username(), SENHA)).token();
         UUID impropria = foto(autor.id()), outra = foto(autor.id());
         var meal = meals.publicar(autor.id(), UUID.randomUUID().toString(), new MealRequest(restaurante,
-                List.of(new DishRequest(null, "Prato", new BigDecimal("4"))), List.of(outra, impropria), null, true, null, null, null));
+                List.of(new DishRequest(null, "Prato", new BigDecimal("4"), outra), new DishRequest(null, "Outro", new BigDecimal("4"), impropria)),
+                null, true, null, null, null));
         String chaveOutra = jdbc.queryForObject("select chave_arquivo from fotos where id = ?", String.class, outra);
         var revisao = http("POST", "/api/moderacao/fotos/" + impropria + "/revisao", tokenAdmin,
                 json.writeValueAsString(new RevisaoFotoRequest(ResultadoModeracao.REJEITAR, "Conteúdo impróprio.")), null);
@@ -1308,6 +1387,29 @@ class JambuApiApplicationTests {
             estatisticas.setStatisticsEnabled(false);
         }
     }
+    /** Fotos do post enviadas e já aprovadas pela fila de moderação (fluxo real, sem tocar no banco). */
+    private List<UUID> fotosAprovadas(UUID autor, int quantidade) {
+        List<UUID> ids = new ArrayList<>();
+        for (int i = 0; i < quantidade; i++) ids.add(fotoService.enviarSoltaBytes(autor, JPEG_TESTE).id());
+        processadorModeracao.processarLote();
+        return ids;
+    }
+    /** Corpo JSON de POST/PUT /api/meals no formato da 2b: a foto vai dentro de cada prato. */
+    private Map<String, Object> pedidoPorPrato(Long versao, List<Map<String, Object>> pratos) {
+        var corpo = new LinkedHashMap<String, Object>();
+        corpo.put("restauranteId", restaurante);
+        corpo.put("dishes", pratos);
+        if (versao != null) corpo.put("versao", versao);
+        return corpo;
+    }
+    private static Map<String, Object> prato(UUID id, String nome, String nota, UUID fotoId) {
+        var prato = new LinkedHashMap<String, Object>();
+        if (id != null) prato.put("id", id);
+        prato.put("nome", nome);
+        prato.put("nota", new BigDecimal(nota));
+        if (fotoId != null) prato.put("fotoId", fotoId);
+        return prato;
+    }
     /** Item de uma lista paginada (perfil, restaurante) pelo id da Meal, na primeira página. */
     private tools.jackson.databind.JsonNode itemDaLista(String caminho, String token, UUID mealId) throws Exception {
         var resposta = http("GET", caminho + "?limite=50", token, null, null);
@@ -1333,14 +1435,15 @@ class JambuApiApplicationTests {
         return auth.cadastrar(new CadastroRequest(nome, nome + "@example.test", NOME_TESTE, SENHA));
     }
     private MealRequest pedido(UUID autor, String... notas) {
-        return new MealRequest(restaurante, Arrays.stream(notas).map(n -> new DishRequest(null, "Prato fictício", new BigDecimal(n))).toList(),
-                List.of(foto(autor)), null, true, null, null, null);
+        // Foto por prato (V21): cada prato leva a sua foto.
+        return new MealRequest(restaurante, Arrays.stream(notas).map(n -> new DishRequest(null, "Prato fictício", new BigDecimal(n), foto(autor))).toList(),
+                null, true, null, null, null);
     }
     private MealResponse publicar(UUID autor, String... notas) { return meals.publicar(autor, UUID.randomUUID().toString(), pedido(autor, notas)); }
-    /** Mantém as fotos que a Meal já tem (T16: a edição também manda fotoIds). */
+    /** Mantém a foto do 1º prato (V21: a edição manda o fotoId de cada prato). */
     private MealRequest editar(MealResponse meal, UUID restauranteId, String nota) {
-        return new MealRequest(restauranteId, List.of(new DishRequest(meal.dishes().getFirst().id(), "Prato editado", new BigDecimal(nota))),
-                fotosDa(meal.id()), null, false, Modalidade.DELIVERY, null, meal.versao());
+        return new MealRequest(restauranteId, List.of(new DishRequest(meal.dishes().getFirst().id(), "Prato editado", new BigDecimal(nota),
+                fotoDoPrato(meal.dishes().getFirst().id()))), null, false, Modalidade.DELIVERY, null, meal.versao());
     }
     /** Foto solta da pessoa (T16), pelo mesmo caminho do POST /api/fotos. */
     private UUID foto(UUID autor) {
@@ -1353,6 +1456,13 @@ class JambuApiApplicationTests {
         var erro = catchThrowable(chamada);
         assertThat(erro).isInstanceOf(RegraNegocioException.class);
         return erro.getMessage();
+    }
+    private UUID fotoDoPrato(UUID dishId) {
+        return jdbc.queryForObject("select foto_id from dishes where id = ?", UUID.class, dishId);
+    }
+    /** Fotos aprovadas do card, na ordem dos pratos (equivale ao antigo "fotos" do post). */
+    private static List<FotoPublicaResponse> fotosDoCard(MealResponse meal) {
+        return meal.dishes().stream().map(MealResponse.DishResponse::foto).filter(Objects::nonNull).toList();
     }
     private List<UUID> fotosDa(UUID mealId) {
         return jdbc.queryForList("select id from fotos_meal where meal_id = ? order by ordem", UUID.class, mealId);

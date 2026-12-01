@@ -147,7 +147,7 @@ class CatalogoRestaurantesTest {
         String sufixo = UUID.randomUUID().toString().substring(0, 8);
         var criado = cadastros.cadastrar(autor, UUID.randomUUID().toString(), manual("Casa Paraense " + sufixo, -2.532, -44.302, Set.of()));
         meals.publicar(autor, UUID.randomUUID().toString(), new MealRequest(criado.restaurante().id(),
-                List.of(new DishRequest(null, "Tacacá " + sufixo, new BigDecimal("4.5"))), List.of(foto(autor)), null, true, null, null, null));
+                List.of(new DishRequest(null, "Tacacá " + sufixo, new BigDecimal("4.5"), foto(autor))), null, true, null, null, null));
         var busca = service.buscar("tacaca " + sufixo, null, false, autor);
         assertThat(busca.locais()).extracting(RestauranteResumo::id).containsExactly(criado.restaurante().id());
         assertThat(places.chamadas.get()).isZero();
@@ -734,7 +734,7 @@ class CatalogoRestaurantesTest {
         return auth.login(new LoginRequest(username, SENHA)).token();
     }
     private MealRequest mealEm(UUID autorMeal, UUID restauranteId) {
-        return new MealRequest(restauranteId, List.of(new DishRequest(null, "Prato", new BigDecimal("4"))), List.of(foto(autorMeal)),
+        return new MealRequest(restauranteId, List.of(new DishRequest(null, "Prato", new BigDecimal("4"), foto(autorMeal))),
                 null, null, null, null, null);
     }
     /** Foto solta da pessoa (T16); sai da fila de moderação para não atrasar os testes de foto. */
@@ -759,7 +759,7 @@ class CatalogoRestaurantesTest {
     }
     private MealResponse publicar(UUID restauranteId) {
         return meals.publicar(autor, UUID.randomUUID().toString(), new MealRequest(restauranteId,
-                List.of(new DishRequest(null, "Prato", new BigDecimal("4.5"))), List.of(foto(autor)), null, true, null, null, null));
+                List.of(new DishRequest(null, "Prato", new BigDecimal("4.5"), foto(autor))), null, true, null, null, null));
     }
     private static byte[] jpeg600x800() {
         try {
