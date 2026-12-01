@@ -125,8 +125,8 @@ globais nem interfaces de service sem necessidade. `Dish` é persistido pelo agr
 | `JAMBU_FORWARD_HEADERS` | `none` (perfil `prod`: `native`); IP real do cliente atrás do proxy. Ver [docs/deploy-nuvem.md](docs/deploy-nuvem.md) |
 | `JAMBU_CORS_ORIGENS` | Vazia; origens de navegador permitidas, exatas e HTTPS, separadas por vírgula. `JAMBU_AUTH_ORIGEM_WEB` entra automaticamente |
 | `JAMBU_LIMITE_LOGIN_CONTA` | 10 tentativas de login por e-mail/username a cada 15 minutos |
-| `JAMBU_LIMITE_DISHES` | 20; máximo técnico configurável de 100 |
-| `JAMBU_LIMITE_REVIEW` | 2.000; máximo técnico configurável de 10.000 |
+| `JAMBU_LIMITE_DISHES` | 50 (igual à UI); máximo técnico de 50 |
+| `JAMBU_LIMITE_REVIEW` | 10.000 (igual à UI); máximo técnico de 10.000 |
 | `JAMBU_URL_COMPARTILHAMENTO` | `http://localhost:8080/api/meals/` |
 | `JAMBU_TEST_DB_URL`, `JAMBU_TEST_DB_USER`, `JAMBU_TEST_DB_PASSWORD` | Banco isolado de testes; obrigatórias para `mvn verify` direto |
 | `JAMBU_GOOGLE_PLACES_HABILITADO` | `false`; ativação explícita |

@@ -85,7 +85,7 @@ try {
         $publicacao = Solicitar 'POST' '/api/meals' @{
             restauranteId=$RestauranteId.ToString(); dishes=$pratos
             review='Conteúdo fictício para demonstração interna; não representa avaliação real do estabelecimento.'
-            comeriaNovamente=$true; modalidade=$exemplo.Modalidade; dataRefeicao='2026-10-20'
+            modalidade=$exemplo.Modalidade; dataRefeicao='2026-10-20'
         } $headers @(201, 409)
         if ($publicacao.Status -eq 201) { $ids += $publicacao.Dados.id; continue }
         # 409: a carga já rodou e a chave guarda o post com as fotos daquela vez. As novas ficam soltas e somem em 24 h.

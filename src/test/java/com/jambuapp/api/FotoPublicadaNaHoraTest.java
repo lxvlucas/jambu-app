@@ -52,7 +52,7 @@ class FotoPublicadaNaHoraTest {
         UUID lugar = cadastros.cadastrar(autor, UUID.randomUUID().toString(), new CadastroRestauranteRequest(
                 "Lugar na hora " + UUID.randomUUID(), -2.53, -44.30, CategoriaRestaurante.RESTAURANTE, null, null, Set.of())).restaurante().id();
         var meal = meals.publicar(autor, UUID.randomUUID().toString(), new MealRequest(lugar,
-                List.of(new DishRequest(null, "Prato", new BigDecimal("4.5"), fotoPost.id())), null, true, null, null, null));
+                List.of(new DishRequest(null, "Prato", new BigDecimal("4.5"), fotoPost.id())), null, null, null, null));
         assertThat(meal.dishes().getFirst().foto().id()).isEqualTo(fotoPost.id());
         assertThat(consultas.consultar(leitor, meal.id()).dishes().getFirst().foto().id()).isEqualTo(fotoPost.id());
         assertThat(conteudo(fotoPost.id(), leitor)).isEqualTo(200);

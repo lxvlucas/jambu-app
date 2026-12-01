@@ -18,7 +18,7 @@ public class Dish {
     private BigDecimal nota;
     @Column(nullable = false)
     private int ordem;
-    /** Marcação "comeria de novo": desmarcado (false) não quer dizer "não comeria". */
+    /** Fora do contrato desde 01/12 (decisão 2); a coluna fica (NOT NULL DEFAULT false) para não apagar dados. */
     @Column(nullable = false)
     private boolean comeriaNovamente;
     @Column(precision = 8, scale = 2)
@@ -38,7 +38,6 @@ public class Dish {
         if (item.preco() != null && item.preco().signum() < 0) throw RegraNegocioException.invalido("Preço não pode ser negativo.");
         this.nome = item.nome().strip();
         this.nota = item.nota();
-        this.comeriaNovamente = Boolean.TRUE.equals(item.comeriaNovamente());
         this.preco = item.preco();
         this.fotoId = item.fotoId();
     }
@@ -54,6 +53,5 @@ public class Dish {
     public UUID getId() { return id; }
     public String getNome() { return nome; }
     public BigDecimal getNota() { return nota; }
-    public boolean getComeriaNovamente() { return comeriaNovamente; }
     public BigDecimal getPreco() { return preco; }
 }

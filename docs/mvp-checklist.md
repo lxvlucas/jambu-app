@@ -53,7 +53,7 @@ consumindo os contratos da API, e depois concluir integração e hospedagem inte
 - [x] **1. Fechar as regras necessárias para a primeira implementação**
   - [x] Confirmar review e modalidade opcionais, como proposto no diagrama.
   - [x] Manter notas dos Dishes entre 0,5 e 5, em passos de 0,5; médias exibidas em decimal.
-  - [x] Definir limites configuráveis para Dishes por Meal e review: 20 Dishes e 2.000 caracteres iniciais, com limites técnicos de 100 e 10.000.
+  - [x] Definir limites configuráveis para Dishes por Meal e review: 50 Dishes e 10.000 caracteres (iguais aos da UI desde 01/12), com limite técnico de 50 Dishes.
   - [x] Definir fotos 3:4, até 1080 × 1440 px, JPEG/sRGB com qualidade inicial 85% e até 1 MiB; entrada JPEG/PNG até 8 MiB. Recorte, mínimo, miniatura e limites de decodificação estão no [contrato de fotos](fotos-padrao-mvp.md); implementação nas tarefas 10 e 11.
   - [x] Definir quais consultas podem ser feitas sem login: saúde é pública; consultas de negócio exigem sessão. Perfis públicos não expõem contato ou credenciais.
   - [x] Manter fora deste MVP: assinaturas, Top 4, anúncios, gastos, múltiplas fotos por Dish, comentários, curtidas e repostagem interna.
@@ -120,7 +120,7 @@ consumindo os contratos da API, e depois concluir integração e hospedagem inte
   - [ ] **Concluir quando:** fluxo local com catálogo real, ampliação e cadastro estiver pronto para uso interno. Código e carga concluídos; configuração/revisão operacional listada acima.
 
 - [x] **7. Implementar publicação de Meals e Dishes**
-  - [x] Definir os DTOs de criação: restaurante, lista de Dishes com nome/nota, review, comeriaNovamente, modalidade e data da refeição.
+  - [x] Definir os DTOs de criação: restaurante, lista de Dishes com nome/nota/foto, review com marcas, Choice, modalidade e data da refeição (comeriaNovamente saiu em 01/12).
   - [x] Validar restaurante local selecionável, inclusive provisório, pelo menos um Dish, nomes preenchidos e notas nos passos permitidos; publicar não chama Google.
   - [x] Aceitar PRESENCIAL, DELIVERY e RETIRADA; não aceitar valores desconhecidos.
   - [x] Calcular overall no backend; não aceitar uma média arbitrária enviada pelo cliente.
