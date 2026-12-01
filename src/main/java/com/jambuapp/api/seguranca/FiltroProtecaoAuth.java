@@ -1,8 +1,6 @@
 package com.jambuapp.api.seguranca;
 
 import java.io.IOException;
-import java.time.Clock;
-import java.util.*;
 import com.jambuapp.api.autenticacao.AuthProperties;
 import jakarta.servlet.*;
 import jakarta.servlet.http.*;
@@ -10,11 +8,9 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 public class FiltroProtecaoAuth extends OncePerRequestFilter {
     private final AuthProperties config;
-    private final LimiteAutenticacao login;
-    private final Clock clock;
-    private final Map<String, Janela> janelas = new HashMap<>();
-    public FiltroProtecaoAuth(AuthProperties config, LimiteAutenticacao login, Clock clock) {
-        this.config = config; this.login = login; this.clock = clock;
+    private final LimiteAutenticacao limite;
+    public FiltroProtecaoAuth(AuthProperties config, LimiteAutenticacao limite) {
+        this.config = config; this.limite = limite;
     }
     @Override protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain)
             throws ServletException, IOException {
@@ -34,22 +30,16 @@ public class FiltroProtecaoAuth extends OncePerRequestFilter {
         boolean refresh = post && (caminho.equals("/api/auth/refresh") || caminho.equals("/api/auth/web/refresh")
                 || caminho.equals("/api/auth/logout") || caminho.equals("/api/auth/web/logout"));
         boolean reautenticar = post && caminho.equals("/api/auth/reautenticar");
-        boolean permitido = !tentativaLogin || login.permitir(req.getRemoteAddr());
-        if (refresh) permitido = permitir("refresh:" + req.getRemoteAddr(), config.limiteRefreshMinuto());
-        if (reautenticar) permitido = permitir("reautenticar:" + req.getRemoteAddr(), config.limiteReautenticacaoMinuto());
+        // getRemoteAddr() já é o IP do cliente quando o RemoteIpValve está ligado atrás de proxy confiável.
+        String ip = req.getRemoteAddr();
+        boolean permitido = true;
+        if (tentativaLogin) permitido = limite.permitirIp(ip);
+        if (refresh) permitido = limite.permitirRefresh(ip);
+        if (reautenticar) permitido = limite.permitirReautenticacao(ip);
         if (!permitido) {
             res.setHeader("Retry-After", "60");
             FiltroSessaoBearer.erro(res, 429, "limite_autenticacao", "Muitas tentativas. Aguarde um minuto."); return;
         }
         chain.doFilter(req, res);
     }
-    private synchronized boolean permitir(String chave, int limite) {
-        long minuto = clock.instant().getEpochSecond() / 60;
-        janelas.entrySet().removeIf(e -> e.getValue().minuto() != minuto);
-        if (!janelas.containsKey(chave) && janelas.size() >= 10000) return false;
-        var janela = janelas.getOrDefault(chave, new Janela(minuto, 0));
-        janelas.put(chave, new Janela(minuto, janela.tentativas() + 1));
-        return janela.tentativas() < limite;
-    }
-    private record Janela(long minuto, int tentativas) {}
 }

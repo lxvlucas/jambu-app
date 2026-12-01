@@ -1,0 +1,16 @@
+# Lista de permissão: só entra no contexto de build o que o Dockerfile usa.
+# Tudo o mais (segredos, dumps, fotos, builds locais) fica de fora por padrão.
+*
+!pom.xml
+!src/main/
+
+# Redundante com o "*" acima, mas explícito para revisão: nunca na imagem.
+.env
+.env.*
+.local/
+target/
+.git/
+postman/
+.postman/
+**/*.dump
+**/*.sql.gz

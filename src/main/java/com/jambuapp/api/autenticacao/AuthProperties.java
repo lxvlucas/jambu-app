@@ -14,13 +14,19 @@ public record AuthProperties(Duration duracaoAcesso, Duration inatividade, Durat
             throw new IllegalArgumentException("Limites de autenticação inconsistentes.");
         if (limiteRefreshMinuto < 1 || limiteReautenticacaoMinuto < 1)
             throw new IllegalArgumentException("Limites de tentativas devem ser positivos.");
-        if (origemWeb != null && !origemWeb.isBlank()) {
-            var uri = java.net.URI.create(origemWeb);
-            if (uri.getHost() == null || uri.getRawUserInfo() != null || uri.getRawQuery() != null || uri.getRawFragment() != null
-                    || (uri.getPath() != null && !uri.getPath().isEmpty())
-                    || !(uri.getScheme().equals("https") || (!cookieSeguro && uri.getScheme().equals("http")
-                        && (uri.getHost().equals("localhost") || uri.getHost().equals("127.0.0.1")))))
-                throw new IllegalArgumentException("Origem web inválida; use HTTPS, sem caminho.");
-        }
+        if (origemWeb != null && !origemWeb.isBlank()) validarOrigem(origemWeb, cookieSeguro);
+    }
+    /**
+     * Origem de navegador exata: https://host[:porta], sem caminho, curinga, userinfo, query ou fragmento.
+     * http só para localhost/127.0.0.1 em desenvolvimento (cookie não seguro).
+     */
+    public static void validarOrigem(String origem, boolean cookieSeguro) {
+        var uri = java.net.URI.create(origem);
+        String esquema = uri.getScheme(), host = uri.getHost();
+        boolean https = "https".equals(esquema);
+        boolean httpLocal = !cookieSeguro && "http".equals(esquema) && ("localhost".equals(host) || "127.0.0.1".equals(host));
+        if (host == null || uri.getRawUserInfo() != null || uri.getRawQuery() != null || uri.getRawFragment() != null
+                || (uri.getRawPath() != null && !uri.getRawPath().isEmpty()) || !(https || httpLocal))
+            throw new IllegalArgumentException("Origem inválida; use HTTPS, sem caminho.");
     }
 }
