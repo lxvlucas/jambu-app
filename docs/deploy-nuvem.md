@@ -21,10 +21,10 @@ A imagem já define `SPRING_PROFILES_ACTIVE=prod`, `JAMBU_BIND_ADDRESS=0.0.0.0` 
 | `JAMBU_DB_URL`, `JAMBU_DB_USER`, `JAMBU_DB_PASSWORD` | **Obrigatórias** |
 | `JAMBU_DB_POOL_MAXIMO` | Opcional; conexões no pool (padrão 3) |
 | `JAMBU_DB_POOL_MINIMO_OCIOSO` | Opcional; conexões ociosas mantidas (padrão 0, para o banco poder hibernar) |
-| `JAMBU_DB_POOL_OCIOSO` | Opcional; tempo até soltar uma conexão ociosa (padrão `60s`) |
-| `JAMBU_DB_POOL_VIDA_MAXIMA` | Opcional; vida máxima da conexão (padrão `4m`, abaixo do corte por ociosidade do provedor) |
-| `JAMBU_DB_POOL_KEEPALIVE` | Opcional; teste periódico da conexão (padrão `2m`; menor que a vida máxima) |
-| `JAMBU_DB_POOL_TIMEOUT_CONEXAO` | Opcional; espera por conexão (padrão `45s`, cobre o banco acordando) |
+| `JAMBU_DB_POOL_OCIOSO` | Opcional; ms até soltar uma conexão ociosa (padrão `60000` = 1 min) |
+| `JAMBU_DB_POOL_VIDA_MAXIMA` | Opcional; vida máxima da conexão em ms (padrão `240000` = 4 min, abaixo do corte por ociosidade do provedor) |
+| `JAMBU_DB_POOL_KEEPALIVE` | Opcional; teste periódico da conexão em ms (padrão `120000` = 2 min; menor que a vida máxima) |
+| `JAMBU_DB_POOL_TIMEOUT_CONEXAO` | Opcional; espera por conexão em ms (padrão `45000` = 45 s, cobre o banco acordando) |
 | `JAMBU_AUTH_CHAVE_REPETICAO` | **Obrigatória**; 32 bytes em Base64, igual em todas as instâncias |
 | `JAMBU_AUTH_ORIGEM_WEB` | **Obrigatória**; origem HTTPS exata do app web |
 | `JAMBU_AUTH_COOKIE_SEGURO` | Precisa ser `true` (padrão) |
@@ -45,6 +45,9 @@ suspende o banco sem tráfego (ex.: Neon, ~5 min). Com `minimum-idle=0`, o pool 
 de `idle-timeout` e o banco pode dormir; o primeiro acesso seguinte espera até
 `connection-timeout` enquanto ele acorda. Se o provedor cortar antes de 5 min, reduza
 `JAMBU_DB_POOL_VIDA_MAXIMA` (e o keepalive junto, que precisa ser menor).
+
+Os tempos do pool são **números em milissegundos**: o Hikari recebe `long` e não entende unidade.
+`45s` ou `4m` derrubam o boot com `Failed to bind properties under 'spring.datasource.hikari...'`.
 
 ## IP do cliente atrás do proxy
 
