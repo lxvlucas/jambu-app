@@ -56,7 +56,7 @@ public class AutenticacaoController {
                 .body(service.renovar(request.refreshToken(), request.operacaoId(), "NATIVO"));
     }
     @GetMapping("/sessoes")
-    public ResponseEntity<List<AutenticacaoService.SessaoResumoResponse>> sessoes(@AuthenticationPrincipal UsuarioAutenticado principal) {
+    public ResponseEntity<List<SessaoResumoResponse>> sessoes(@AuthenticationPrincipal UsuarioAutenticado principal) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.listar(principal));
     }
     @DeleteMapping("/sessoes/{id}") @ResponseStatus(HttpStatus.NO_CONTENT)

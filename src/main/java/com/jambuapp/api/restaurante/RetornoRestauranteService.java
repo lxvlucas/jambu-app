@@ -82,6 +82,4 @@ public class RetornoRestauranteService {
         return valor == null || valor.isBlank() ? null : valor.strip();
     }
     private record Resposta(String tipo, String nome, String observacao) {}
-    public record PerguntaConfirmacaoResponse(boolean podeConfirmar) {}
-    public record RetornoRestauranteResponse(TipoRetorno tipo, SituacaoRestaurante situacaoRestaurante) {}
 }

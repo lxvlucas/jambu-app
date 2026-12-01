@@ -1,0 +1,3241 @@
+{
+  "openapi" : "3.1.0",
+  "info" : {
+    "title" : "Jambu API",
+    "version" : "1"
+  },
+  "security" : [ {
+    "bearer" : [ ]
+  } ],
+  "paths" : {
+    "/api/usuarios/{id}/seguimento" : {
+      "put" : {
+        "tags" : [ "usuario-controller" ],
+        "operationId" : "seguir",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "usuario-controller" ],
+        "operationId" : "deixarDeSeguir",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/api/usuarios/me" : {
+      "get" : {
+        "tags" : [ "usuario-controller" ],
+        "operationId" : "conta",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ContaResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "usuario-controller" ],
+        "operationId" : "atualizar",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AtualizarContaRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ContaResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/meals/{id}" : {
+      "get" : {
+        "tags" : [ "meal-controller" ],
+        "operationId" : "consultar",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MealResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "meal-controller" ],
+        "operationId" : "editar",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MealRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MealResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "meal-controller" ],
+        "operationId" : "excluir",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/api/meals/{id}/curtida" : {
+      "put" : {
+        "tags" : [ "curtida-controller" ],
+        "operationId" : "curtir",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "curtida-controller" ],
+        "operationId" : "descurtir",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/api/usuarios/me/foto" : {
+      "post" : {
+        "tags" : [ "foto-controller" ],
+        "operationId" : "enviarPerfil",
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "arquivo" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  }
+                },
+                "required" : [ "arquivo" ]
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FotoResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "foto-controller" ],
+        "operationId" : "removerPerfilAtual",
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/api/restaurantes/{id}/retornos" : {
+      "post" : {
+        "tags" : [ "retorno-restaurante-controller" ],
+        "operationId" : "responder",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RetornoRestauranteRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RetornoRestauranteResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/restaurantes/selecoes" : {
+      "post" : {
+        "tags" : [ "restaurante-controller" ],
+        "operationId" : "selecionar",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SelecionarRestauranteRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RestauranteResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/restaurantes/proximos" : {
+      "post" : {
+        "tags" : [ "restaurante-controller" ],
+        "operationId" : "proximos",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RestaurantesProximosRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RestaurantesProximosResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/restaurantes/cadastros" : {
+      "post" : {
+        "tags" : [ "restaurante-controller" ],
+        "operationId" : "cadastrar",
+        "parameters" : [ {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CadastroRestauranteRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CadastroRestauranteResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/moderacao/restaurantes/{id}/revisao" : {
+      "post" : {
+        "tags" : [ "revisao-restaurante-controller" ],
+        "operationId" : "revisar",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RevisaoRestauranteRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RestauranteResumo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/moderacao/restaurantes/importacoes/overture" : {
+      "post" : {
+        "tags" : [ "importacao-overture-controller" ],
+        "operationId" : "importar",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ImportacaoOvertureRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ImportacaoOvertureResultado"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/moderacao/fotos/{fotoId}/revisao" : {
+      "post" : {
+        "tags" : [ "moderacao-controller" ],
+        "operationId" : "revisar_1",
+        "parameters" : [ {
+          "name" : "fotoId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RevisaoFotoRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FotoResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/meals" : {
+      "post" : {
+        "tags" : [ "meal-controller" ],
+        "operationId" : "publicar",
+        "parameters" : [ {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MealRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MealResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/meals/{id}/comentarios" : {
+      "get" : {
+        "tags" : [ "comentario-controller" ],
+        "operationId" : "listar",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "cursor",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "limite",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaginaCursorComentarioResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "comentario-controller" ],
+        "operationId" : "comentar",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ComentarioRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ComentarioResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fotos" : {
+      "post" : {
+        "tags" : [ "foto-controller" ],
+        "operationId" : "enviarSolta",
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "arquivo" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  }
+                },
+                "required" : [ "arquivo" ]
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FotoResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fotos/{fotoId}/contestacao" : {
+      "post" : {
+        "tags" : [ "foto-controller" ],
+        "operationId" : "contestar",
+        "parameters" : [ {
+          "name" : "fotoId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ContestacaoFotoRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FotoResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/web/refresh" : {
+      "post" : {
+        "tags" : [ "autenticacao-web-controller" ],
+        "operationId" : "refresh",
+        "parameters" : [ {
+          "name" : "jambu_refresh",
+          "in" : "cookie",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OperacaoWebRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AcessoWebResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/web/logout" : {
+      "post" : {
+        "tags" : [ "autenticacao-web-controller" ],
+        "operationId" : "logout",
+        "parameters" : [ {
+          "name" : "jambu_refresh",
+          "in" : "cookie",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        }
+      }
+    },
+    "/api/auth/web/login" : {
+      "post" : {
+        "tags" : [ "autenticacao-web-controller" ],
+        "operationId" : "login",
+        "parameters" : [ {
+          "name" : "User-Agent",
+          "in" : "header",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AcessoWebResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/refresh" : {
+      "post" : {
+        "tags" : [ "autenticacao-controller" ],
+        "operationId" : "renovar",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RefreshRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SessaoResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/reautenticar" : {
+      "post" : {
+        "tags" : [ "autenticacao-controller" ],
+        "operationId" : "reautenticar",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReautenticarRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/api/auth/logout" : {
+      "post" : {
+        "tags" : [ "autenticacao-controller" ],
+        "operationId" : "logout_1",
+        "parameters" : [ {
+          "name" : "Authorization",
+          "in" : "header",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/api/auth/logout-todos" : {
+      "post" : {
+        "tags" : [ "autenticacao-controller" ],
+        "operationId" : "revogarTodas",
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        }
+      }
+    },
+    "/api/auth/login" : {
+      "post" : {
+        "tags" : [ "autenticacao-controller" ],
+        "operationId" : "login_1",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SessaoResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/cadastro" : {
+      "post" : {
+        "tags" : [ "autenticacao-controller" ],
+        "operationId" : "cadastrar_1",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CadastroRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ContaResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/usuarios" : {
+      "get" : {
+        "tags" : [ "usuario-controller" ],
+        "operationId" : "buscar",
+        "parameters" : [ {
+          "name" : "termo",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : ""
+          }
+        }, {
+          "name" : "pagina",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        }, {
+          "name" : "limite",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaginaResponseUsuarioResumoResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/usuarios/{id}" : {
+      "get" : {
+        "tags" : [ "usuario-controller" ],
+        "operationId" : "consultar_1",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PerfilResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/usuarios/{id}/seguindo" : {
+      "get" : {
+        "tags" : [ "usuario-controller" ],
+        "operationId" : "seguindo",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "pagina",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        }, {
+          "name" : "limite",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaginaResponseUsuarioResumoResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/usuarios/{id}/seguidores" : {
+      "get" : {
+        "tags" : [ "usuario-controller" ],
+        "operationId" : "seguidores",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "pagina",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        }, {
+          "name" : "limite",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaginaResponseUsuarioResumoResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/usuarios/{id}/meals" : {
+      "get" : {
+        "tags" : [ "usuario-controller" ],
+        "operationId" : "meals",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "cursor",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "limite",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaginaCursorMealResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/restaurantes" : {
+      "get" : {
+        "tags" : [ "restaurante-controller" ],
+        "operationId" : "buscar_1",
+        "parameters" : [ {
+          "name" : "termo",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "tokenSessao",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "ampliar",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SugestoesRestaurantesResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/restaurantes/{id}" : {
+      "get" : {
+        "tags" : [ "restaurante-controller" ],
+        "operationId" : "consultar_2",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RestauranteResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/restaurantes/{id}/meals" : {
+      "get" : {
+        "tags" : [ "restaurante-controller" ],
+        "operationId" : "meals_1",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "cursor",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "limite",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaginaCursorMealResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/restaurantes/{id}/confirmacao" : {
+      "get" : {
+        "tags" : [ "retorno-restaurante-controller" ],
+        "operationId" : "pergunta",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PerguntaConfirmacaoResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/moderacao/restaurantes" : {
+      "get" : {
+        "tags" : [ "revisao-restaurante-controller" ],
+        "operationId" : "listar_1",
+        "parameters" : [ {
+          "name" : "situacao",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "PROVISORIO",
+            "enum" : [ "ATIVO", "PROVISORIO", "REJEITADO" ]
+          }
+        }, {
+          "name" : "pagina",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        }, {
+          "name" : "limite",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaginaResponseRestauranteResumo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/moderacao/restaurantes/retornos" : {
+      "get" : {
+        "tags" : [ "revisao-restaurante-controller" ],
+        "operationId" : "correcoes",
+        "parameters" : [ {
+          "name" : "pagina",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        }, {
+          "name" : "limite",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaginaResponseCorrecaoPendenteResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/moderacao/fotos" : {
+      "get" : {
+        "tags" : [ "moderacao-controller" ],
+        "operationId" : "listar_2",
+        "parameters" : [ {
+          "name" : "status",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "PENDENTE", "EM_ANALISE", "APROVADA", "REJEITADA", "EM_REVISAO", "REMOVIDA" ]
+          }
+        }, {
+          "name" : "pagina",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        }, {
+          "name" : "limite",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaginaResponseFotoModeracaoAdminResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/moderacao/fotos/{fotoId}" : {
+      "get" : {
+        "tags" : [ "moderacao-controller" ],
+        "operationId" : "consultar_3",
+        "parameters" : [ {
+          "name" : "fotoId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FotoModeracaoAdminResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "moderacao-controller" ],
+        "operationId" : "remover",
+        "parameters" : [ {
+          "name" : "fotoId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "motivo",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "Removida pela moderação"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/api/moderacao/fotos/{fotoId}/conteudo" : {
+      "get" : {
+        "tags" : [ "moderacao-controller" ],
+        "operationId" : "obterConteudoParaRevisao",
+        "parameters" : [ {
+          "name" : "fotoId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/meals/{id}/link" : {
+      "get" : {
+        "tags" : [ "meal-controller" ],
+        "operationId" : "link",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LinkResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/meals/{id}/curtidas" : {
+      "get" : {
+        "tags" : [ "curtida-controller" ],
+        "operationId" : "resumo",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResumoCurtidas"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fotos/{fotoId}" : {
+      "get" : {
+        "tags" : [ "foto-controller" ],
+        "operationId" : "consultarStatus",
+        "parameters" : [ {
+          "name" : "fotoId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FotoResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "foto-controller" ],
+        "operationId" : "remover_1",
+        "parameters" : [ {
+          "name" : "fotoId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/api/fotos/{fotoId}/miniatura" : {
+      "get" : {
+        "tags" : [ "foto-controller" ],
+        "operationId" : "obterMiniatura",
+        "parameters" : [ {
+          "name" : "fotoId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fotos/{fotoId}/conteudo" : {
+      "get" : {
+        "tags" : [ "foto-controller" ],
+        "operationId" : "obterConteudo",
+        "parameters" : [ {
+          "name" : "fotoId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/feed" : {
+      "get" : {
+        "tags" : [ "feed-controller" ],
+        "operationId" : "listar_3",
+        "parameters" : [ {
+          "name" : "aba",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "PARA_VOCE", "SEGUINDO" ]
+          }
+        }, {
+          "name" : "cursor",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "limite",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaginaCursorMealResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/web/csrf" : {
+      "get" : {
+        "tags" : [ "autenticacao-web-controller" ],
+        "operationId" : "csrf",
+        "parameters" : [ {
+          "name" : "token",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/CsrfToken"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/sessoes" : {
+      "get" : {
+        "tags" : [ "autenticacao-controller" ],
+        "operationId" : "sessoes",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/SessaoResumoResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/meals/{id}/comentarios/{comentarioId}" : {
+      "delete" : {
+        "tags" : [ "comentario-controller" ],
+        "operationId" : "excluir_1",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "comentarioId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/api/auth/sessoes/{id}" : {
+      "delete" : {
+        "tags" : [ "autenticacao-controller" ],
+        "operationId" : "revogar",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    }
+  },
+  "components" : {
+    "schemas" : {
+      "AtualizarContaRequest" : {
+        "type" : "object",
+        "properties" : {
+          "username" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "[a-zA-Z0-9_]{3,30}"
+          },
+          "email" : {
+            "type" : "string",
+            "format" : "email",
+            "maxLength" : 254,
+            "minLength" : 0
+          },
+          "nome" : {
+            "type" : "string",
+            "maxLength" : 60,
+            "minLength" : 0
+          },
+          "bio" : {
+            "type" : "string",
+            "maxLength" : 160,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "email", "nome", "username" ]
+      },
+      "ContaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "username" : {
+            "type" : "string"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "nome" : {
+            "type" : "string"
+          },
+          "bio" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "bio", "email", "id", "nome", "username" ]
+      },
+      "DishRequest" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "nome" : {
+            "type" : "string",
+            "maxLength" : 150,
+            "minLength" : 0
+          },
+          "nota" : {
+            "type" : "number"
+          },
+          "preco" : {
+            "type" : "number",
+            "minimum" : 0
+          },
+          "fotoId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "fotoId", "nome", "nota" ]
+      },
+      "MarcaReviewRequest" : {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "type" : "string",
+            "enum" : [ "bold", "italic", "link", "dish" ]
+          },
+          "start" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "end" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "url" : {
+            "type" : "string"
+          },
+          "dishIndex" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "end", "start", "type" ]
+      },
+      "MealRequest" : {
+        "type" : "object",
+        "properties" : {
+          "restauranteId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "dishes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DishRequest"
+            },
+            "maxItems" : 50,
+            "minItems" : 0
+          },
+          "review" : {
+            "type" : "string",
+            "maxLength" : 10000,
+            "minLength" : 0
+          },
+          "reviewMarks" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MarcaReviewRequest"
+            },
+            "maxItems" : 500,
+            "minItems" : 0
+          },
+          "choiceDishIndex" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "modalidade" : {
+            "type" : "string",
+            "enum" : [ "PRESENCIAL", "DELIVERY", "RETIRADA" ]
+          },
+          "dataRefeicao" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 0
+          }
+        },
+        "required" : [ "dishes", "restauranteId" ]
+      },
+      "AutorCard" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "username" : {
+            "type" : "string"
+          },
+          "nome" : {
+            "type" : "string"
+          },
+          "avatar" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/FotoPublicaResponse"
+            }, {
+              "type" : "null"
+            } ]
+          }
+        },
+        "required" : [ "avatar", "id", "nome", "username" ]
+      },
+      "DishResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "nome" : {
+            "type" : "string"
+          },
+          "nota" : {
+            "type" : "number"
+          },
+          "preco" : {
+            "type" : [ "number", "null" ]
+          },
+          "foto" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/FotoPublicaResponse"
+            }, {
+              "type" : "null"
+            } ]
+          }
+        },
+        "required" : [ "foto", "id", "nome", "nota", "preco" ]
+      },
+      "FotoPublicaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "url" : {
+            "type" : "string"
+          },
+          "urlMiniatura" : {
+            "type" : "string"
+          },
+          "largura" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "altura" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "altura", "id", "largura", "url", "urlMiniatura" ]
+      },
+      "MarcaReviewResponse" : {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "type" : "string",
+            "enum" : [ "bold", "italic", "link", "dish" ]
+          },
+          "start" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "end" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "url" : {
+            "type" : "string"
+          },
+          "dishId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
+      "MealResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "autor" : {
+            "$ref" : "#/components/schemas/AutorCard"
+          },
+          "restaurante" : {
+            "$ref" : "#/components/schemas/RestauranteCard"
+          },
+          "dishes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DishResponse"
+            }
+          },
+          "notaOverall" : {
+            "type" : "number"
+          },
+          "review" : {
+            "type" : [ "string", "null" ]
+          },
+          "reviewMarks" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MarcaReviewResponse"
+            }
+          },
+          "choiceDishId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "modalidade" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "PRESENCIAL", "DELIVERY", "RETIRADA" ]
+          },
+          "dataRefeicao" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "publicadaEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "editadaEm" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "curtidas" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "comentarios" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "curtidaPorMim" : {
+            "type" : "boolean"
+          },
+          "seguindoAutor" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "autor", "choiceDishId", "comentarios", "curtidaPorMim", "curtidas", "dataRefeicao", "dishes", "editadaEm", "id", "modalidade", "notaOverall", "publicadaEm", "restaurante", "review", "reviewMarks", "seguindoAutor", "versao" ]
+      },
+      "RestauranteCard" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "nome" : {
+            "type" : [ "string", "null" ]
+          },
+          "bairro" : {
+            "type" : [ "string", "null" ]
+          },
+          "categoria" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "RESTAURANTE", "CAFE", "PADARIA", "BAR", "LANCHONETE", "SORVETERIA" ]
+          }
+        },
+        "required" : [ "bairro", "categoria", "id", "nome" ]
+      },
+      "FotoResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PENDENTE", "EM_ANALISE", "APROVADA", "REJEITADA", "EM_REVISAO", "REMOVIDA" ]
+          },
+          "atual" : {
+            "type" : "boolean"
+          },
+          "largura" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "altura" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "url" : {
+            "type" : [ "string", "null" ]
+          },
+          "urlMiniatura" : {
+            "type" : [ "string", "null" ]
+          },
+          "mensagem" : {
+            "type" : [ "string", "null" ]
+          },
+          "criadaEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "atualizadaEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "altura", "atual", "atualizadaEm", "criadaEm", "id", "largura", "mensagem", "status", "url", "urlMiniatura" ]
+      },
+      "RetornoRestauranteRequest" : {
+        "type" : "object",
+        "properties" : {
+          "tipo" : {
+            "type" : "string",
+            "enum" : [ "CONFIRMACAO", "CORRECAO" ]
+          },
+          "nomeSugerido" : {
+            "type" : "string",
+            "maxLength" : 150,
+            "minLength" : 0
+          },
+          "observacao" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "tipo" ]
+      },
+      "RetornoRestauranteResponse" : {
+        "type" : "object",
+        "properties" : {
+          "tipo" : {
+            "type" : "string",
+            "enum" : [ "CONFIRMACAO", "CORRECAO" ]
+          },
+          "situacaoRestaurante" : {
+            "type" : "string",
+            "enum" : [ "ATIVO", "PROVISORIO", "REJEITADO" ]
+          }
+        },
+        "required" : [ "situacaoRestaurante", "tipo" ]
+      },
+      "SelecionarRestauranteRequest" : {
+        "type" : "object",
+        "properties" : {
+          "googlePlaceId" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "[A-Za-z0-9_-]{1,1024}"
+          },
+          "tokenSessao" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "textoBusca" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "googlePlaceId", "tokenSessao" ]
+      },
+      "AtribuicaoLugar" : {
+        "type" : "object",
+        "properties" : {
+          "provedor" : {
+            "type" : "string"
+          },
+          "uri" : {
+            "type" : "string",
+            "format" : "uri"
+          }
+        },
+        "required" : [ "provedor", "uri" ]
+      },
+      "RestauranteResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "googlePlaceId" : {
+            "type" : [ "string", "null" ]
+          },
+          "nome" : {
+            "type" : [ "string", "null" ]
+          },
+          "bairro" : {
+            "type" : [ "string", "null" ]
+          },
+          "endereco" : {
+            "type" : [ "string", "null" ]
+          },
+          "dadosExternosDisponiveis" : {
+            "type" : "boolean"
+          },
+          "origem" : {
+            "type" : "string"
+          },
+          "googleMapsUri" : {
+            "type" : [ "string", "null" ],
+            "format" : "uri"
+          },
+          "atribuicoes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AtribuicaoLugar"
+            }
+          },
+          "atribuicaoGoogleMaps" : {
+            "type" : [ "string", "null" ]
+          },
+          "notaMedia" : {
+            "type" : [ "number", "null" ]
+          },
+          "quantidadeAvaliacoes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "situacao" : {
+            "type" : "string",
+            "enum" : [ "ATIVO", "PROVISORIO", "REJEITADO" ]
+          },
+          "latitude" : {
+            "type" : [ "number", "null" ],
+            "format" : "double"
+          },
+          "longitude" : {
+            "type" : [ "number", "null" ],
+            "format" : "double"
+          },
+          "categoria" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "RESTAURANTE", "CAFE", "PADARIA", "BAR", "LANCHONETE", "SORVETERIA" ]
+          },
+          "overtureId" : {
+            "type" : [ "string", "null" ]
+          },
+          "atribuicaoCatalogo" : {
+            "type" : [ "string", "null" ]
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "ultimaAvaliacaoEm" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "atribuicaoCatalogo", "atribuicaoGoogleMaps", "atribuicoes", "bairro", "categoria", "dadosExternosDisponiveis", "endereco", "googleMapsUri", "googlePlaceId", "id", "latitude", "longitude", "nome", "notaMedia", "origem", "overtureId", "quantidadeAvaliacoes", "situacao", "ultimaAvaliacaoEm", "versao" ]
+      },
+      "RestaurantesProximosRequest" : {
+        "type" : "object",
+        "properties" : {
+          "latitude" : {
+            "type" : "number",
+            "format" : "double",
+            "maximum" : 90,
+            "minimum" : -90
+          },
+          "longitude" : {
+            "type" : "number",
+            "format" : "double",
+            "maximum" : 180,
+            "minimum" : -180
+          }
+        },
+        "required" : [ "latitude", "longitude" ]
+      },
+      "RestauranteProximo" : {
+        "type" : "object",
+        "properties" : {
+          "restaurante" : {
+            "$ref" : "#/components/schemas/RestauranteResumo"
+          },
+          "distanciaMetros" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "distanciaMetros", "restaurante" ]
+      },
+      "RestauranteResumo" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "nome" : {
+            "type" : [ "string", "null" ]
+          },
+          "bairro" : {
+            "type" : [ "string", "null" ]
+          },
+          "endereco" : {
+            "type" : [ "string", "null" ]
+          },
+          "latitude" : {
+            "type" : [ "number", "null" ],
+            "format" : "double"
+          },
+          "longitude" : {
+            "type" : [ "number", "null" ],
+            "format" : "double"
+          },
+          "categoria" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "RESTAURANTE", "CAFE", "PADARIA", "BAR", "LANCHONETE", "SORVETERIA" ]
+          },
+          "origem" : {
+            "type" : "string",
+            "enum" : [ "LEGADO", "GOOGLE_PLACES", "USUARIO", "OVERTURE" ]
+          },
+          "situacao" : {
+            "type" : "string",
+            "enum" : [ "ATIVO", "PROVISORIO", "REJEITADO" ]
+          },
+          "googlePlaceId" : {
+            "type" : [ "string", "null" ]
+          },
+          "overtureId" : {
+            "type" : [ "string", "null" ]
+          },
+          "atribuicaoCatalogo" : {
+            "type" : [ "string", "null" ]
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "atribuicaoCatalogo", "bairro", "categoria", "endereco", "googlePlaceId", "id", "latitude", "longitude", "nome", "origem", "overtureId", "situacao", "versao" ]
+      },
+      "RestaurantesProximosResponse" : {
+        "type" : "object",
+        "properties" : {
+          "itens" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RestauranteProximo"
+            }
+          }
+        },
+        "required" : [ "itens" ]
+      },
+      "CadastroRestauranteRequest" : {
+        "type" : "object",
+        "properties" : {
+          "nome" : {
+            "type" : "string",
+            "maxLength" : 150,
+            "minLength" : 0
+          },
+          "latitude" : {
+            "type" : "number",
+            "format" : "double",
+            "maximum" : 90,
+            "minimum" : -90
+          },
+          "longitude" : {
+            "type" : "number",
+            "format" : "double",
+            "maximum" : 180,
+            "minimum" : -180
+          },
+          "categoria" : {
+            "type" : "string",
+            "enum" : [ "RESTAURANTE", "CAFE", "PADARIA", "BAR", "LANCHONETE", "SORVETERIA" ]
+          },
+          "googlePlaceId" : {
+            "type" : "string",
+            "pattern" : "[A-Za-z0-9_-]{1,1024}"
+          },
+          "tokenSessao" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "distintosConfirmados" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "maxItems" : 100,
+            "minItems" : 0,
+            "uniqueItems" : true
+          }
+        },
+        "required" : [ "categoria", "latitude", "longitude", "nome" ]
+      },
+      "CadastroRestauranteResponse" : {
+        "type" : "object",
+        "properties" : {
+          "situacao" : {
+            "type" : "string"
+          },
+          "restaurante" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/RestauranteResumo"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "candidatos" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CandidatoCadastro"
+            }
+          }
+        },
+        "required" : [ "candidatos", "restaurante", "situacao" ]
+      },
+      "CandidatoCadastro" : {
+        "type" : "object",
+        "properties" : {
+          "restaurante" : {
+            "$ref" : "#/components/schemas/RestauranteResumo"
+          },
+          "distanciaMetros" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "similaridade" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        },
+        "required" : [ "distanciaMetros", "restaurante", "similaridade" ]
+      },
+      "CorrecaoRestauranteRequest" : {
+        "type" : "object",
+        "properties" : {
+          "nome" : {
+            "type" : "string",
+            "maxLength" : 150,
+            "minLength" : 0
+          },
+          "latitude" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "longitude" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "categoria" : {
+            "type" : "string",
+            "enum" : [ "RESTAURANTE", "CAFE", "PADARIA", "BAR", "LANCHONETE", "SORVETERIA" ]
+          }
+        },
+        "required" : [ "categoria", "latitude", "longitude", "nome" ]
+      },
+      "RevisaoRestauranteRequest" : {
+        "type" : "object",
+        "properties" : {
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 0
+          },
+          "situacao" : {
+            "type" : "string",
+            "enum" : [ "ATIVO", "PROVISORIO", "REJEITADO" ]
+          },
+          "motivo" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          },
+          "correcao" : {
+            "$ref" : "#/components/schemas/CorrecaoRestauranteRequest"
+          }
+        },
+        "required" : [ "motivo", "situacao", "versao" ]
+      },
+      "ImportacaoOvertureRequest" : {
+        "type" : "object",
+        "properties" : {
+          "release" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "\\d{4}-\\d{2}-\\d{2}\\.\\d+"
+          },
+          "licencas" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "maxLength" : 80,
+              "minLength" : 0
+            },
+            "maxItems" : 10,
+            "minItems" : 0
+          },
+          "features" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/JsonNode"
+            },
+            "maxItems" : 200,
+            "minItems" : 0
+          }
+        },
+        "required" : [ "features", "licencas", "release" ]
+      },
+      "JsonNode" : {
+        "type" : "object",
+        "properties" : {
+          "empty" : {
+            "type" : "boolean"
+          },
+          "array" : {
+            "type" : "boolean"
+          },
+          "null" : {
+            "type" : "boolean"
+          },
+          "object" : {
+            "type" : "boolean"
+          },
+          "float" : {
+            "type" : "boolean"
+          },
+          "container" : {
+            "type" : "boolean"
+          },
+          "long" : {
+            "type" : "boolean"
+          },
+          "pojo" : {
+            "type" : "boolean"
+          },
+          "textual" : {
+            "type" : "boolean",
+            "deprecated" : true
+          },
+          "int" : {
+            "type" : "boolean"
+          },
+          "binary" : {
+            "type" : "boolean"
+          },
+          "number" : {
+            "type" : "boolean"
+          },
+          "boolean" : {
+            "type" : "boolean"
+          },
+          "short" : {
+            "type" : "boolean"
+          },
+          "double" : {
+            "type" : "boolean"
+          },
+          "string" : {
+            "type" : "boolean"
+          },
+          "valueNode" : {
+            "type" : "boolean"
+          },
+          "integralNumber" : {
+            "type" : "boolean"
+          },
+          "bigInteger" : {
+            "type" : "boolean"
+          },
+          "missingNode" : {
+            "type" : "boolean"
+          },
+          "bigDecimal" : {
+            "type" : "boolean"
+          },
+          "floatingPointNumber" : {
+            "type" : "boolean"
+          },
+          "nodeType" : {
+            "type" : "string",
+            "enum" : [ "ARRAY", "BINARY", "BOOLEAN", "MISSING", "NULL", "NUMBER", "OBJECT", "POJO", "STRING" ]
+          },
+          "embeddedValue" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ImportacaoOvertureItem" : {
+        "type" : "object",
+        "properties" : {
+          "overtureId" : {
+            "type" : "string"
+          },
+          "resultado" : {
+            "type" : "string"
+          },
+          "restauranteId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "overtureId", "restauranteId", "resultado" ]
+      },
+      "ImportacaoOvertureResultado" : {
+        "type" : "object",
+        "properties" : {
+          "itens" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ImportacaoOvertureItem"
+            }
+          }
+        },
+        "required" : [ "itens" ]
+      },
+      "RevisaoFotoRequest" : {
+        "type" : "object",
+        "properties" : {
+          "resultado" : {
+            "type" : "string",
+            "enum" : [ "APROVAR", "REJEITAR", "REVISAR", "FALHA_TECNICA" ]
+          },
+          "motivo" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "motivo", "resultado" ]
+      },
+      "ComentarioRequest" : {
+        "type" : "object",
+        "properties" : {
+          "texto" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "texto" ]
+      },
+      "ComentarioResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "autor" : {
+            "$ref" : "#/components/schemas/UsuarioResumoResponse"
+          },
+          "texto" : {
+            "type" : "string"
+          },
+          "criadoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "autor", "criadoEm", "id", "texto" ]
+      },
+      "UsuarioResumoResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "username" : {
+            "type" : "string"
+          },
+          "nome" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "nome", "username" ]
+      },
+      "ContestacaoFotoRequest" : {
+        "type" : "object",
+        "properties" : {
+          "motivo" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "motivo" ]
+      },
+      "OperacaoWebRequest" : {
+        "type" : "object",
+        "properties" : {
+          "operacaoId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "operacaoId" ]
+      },
+      "AcessoWebResponse" : {
+        "type" : "object",
+        "properties" : {
+          "token" : {
+            "type" : "string"
+          },
+          "expiraEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "sessaoId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "expiraSessaoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "expiraEm", "expiraSessaoEm", "sessaoId", "token" ]
+      },
+      "LoginRequest" : {
+        "type" : "object",
+        "properties" : {
+          "identificador" : {
+            "type" : "string",
+            "maxLength" : 254,
+            "minLength" : 0
+          },
+          "senha" : {
+            "type" : "string",
+            "maxLength" : 128,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "identificador", "senha" ]
+      },
+      "RefreshRequest" : {
+        "type" : "object",
+        "properties" : {
+          "refreshToken" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "[A-Za-z0-9_-]{43}"
+          },
+          "operacaoId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "operacaoId", "refreshToken" ]
+      },
+      "SessaoResponse" : {
+        "type" : "object",
+        "properties" : {
+          "token" : {
+            "type" : "string"
+          },
+          "expiraEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "refreshToken" : {
+            "type" : "string"
+          },
+          "sessaoId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "expiraSessaoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "expiraEm", "expiraSessaoEm", "refreshToken", "sessaoId", "token" ]
+      },
+      "ReautenticarRequest" : {
+        "type" : "object",
+        "properties" : {
+          "senha" : {
+            "type" : "string",
+            "maxLength" : 128,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "senha" ]
+      },
+      "CadastroRequest" : {
+        "type" : "object",
+        "properties" : {
+          "username" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "[a-zA-Z0-9_]{3,30}"
+          },
+          "email" : {
+            "type" : "string",
+            "format" : "email",
+            "maxLength" : 254,
+            "minLength" : 0
+          },
+          "nome" : {
+            "type" : "string",
+            "maxLength" : 60,
+            "minLength" : 0
+          },
+          "senha" : {
+            "type" : "string",
+            "maxLength" : 128,
+            "minLength" : 12
+          }
+        },
+        "required" : [ "email", "nome", "senha", "username" ]
+      },
+      "PaginaResponseUsuarioResumoResponse" : {
+        "type" : "object",
+        "properties" : {
+          "itens" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/UsuarioResumoResponse"
+            }
+          },
+          "pagina" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "itens", "pagina", "total" ]
+      },
+      "PerfilResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "username" : {
+            "type" : "string"
+          },
+          "nome" : {
+            "type" : "string"
+          },
+          "bio" : {
+            "type" : "string"
+          },
+          "seguidores" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "seguindo" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "quantidadeMeals" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "foto" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/FotoPublicaResponse"
+            }, {
+              "type" : "null"
+            } ]
+          }
+        },
+        "required" : [ "bio", "foto", "id", "nome", "quantidadeMeals", "seguidores", "seguindo", "username" ]
+      },
+      "PaginaCursorMealResponse" : {
+        "type" : "object",
+        "properties" : {
+          "itens" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MealResponse"
+            }
+          },
+          "proximoCursor" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "itens", "proximoCursor" ]
+      },
+      "SugestaoLugar" : {
+        "type" : "object",
+        "properties" : {
+          "googlePlaceId" : {
+            "type" : "string"
+          },
+          "descricao" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "descricao", "googlePlaceId" ]
+      },
+      "SugestoesRestaurantesResponse" : {
+        "type" : "object",
+        "properties" : {
+          "locais" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RestauranteResumo"
+            }
+          },
+          "itens" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SugestaoLugar"
+            }
+          },
+          "estadoExterno" : {
+            "type" : "string"
+          },
+          "podeVerMais" : {
+            "type" : "boolean"
+          },
+          "podeAdicionar" : {
+            "type" : "boolean"
+          },
+          "tokenSessao" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "atribuicaoGoogleMaps" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "atribuicaoGoogleMaps", "estadoExterno", "itens", "locais", "podeAdicionar", "podeVerMais", "tokenSessao" ]
+      },
+      "PerguntaConfirmacaoResponse" : {
+        "type" : "object",
+        "properties" : {
+          "podeConfirmar" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "podeConfirmar" ]
+      },
+      "PaginaResponseRestauranteResumo" : {
+        "type" : "object",
+        "properties" : {
+          "itens" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RestauranteResumo"
+            }
+          },
+          "pagina" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "itens", "pagina", "total" ]
+      },
+      "CorrecaoPendenteResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "restauranteId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "nomeAtual" : {
+            "type" : "string"
+          },
+          "versaoRestaurante" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "nomeSugerido" : {
+            "type" : [ "string", "null" ]
+          },
+          "observacao" : {
+            "type" : [ "string", "null" ]
+          },
+          "usuarioId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "criadoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "criadoEm", "id", "nomeAtual", "nomeSugerido", "observacao", "restauranteId", "usuarioId", "versaoRestaurante" ]
+      },
+      "PaginaResponseCorrecaoPendenteResponse" : {
+        "type" : "object",
+        "properties" : {
+          "itens" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CorrecaoPendenteResponse"
+            }
+          },
+          "pagina" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "itens", "pagina", "total" ]
+      },
+      "FotoModeracaoAdminResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "autorId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "autorUsername" : {
+            "type" : "string"
+          },
+          "tipo" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PENDENTE", "EM_ANALISE", "APROVADA", "REJEITADA", "EM_REVISAO", "REMOVIDA" ]
+          },
+          "atual" : {
+            "type" : "boolean"
+          },
+          "hashConteudo" : {
+            "type" : "string"
+          },
+          "largura" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "altura" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "criadaEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "atualizadaEm" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "historico" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/HistoricoModeracaoItem"
+            }
+          }
+        },
+        "required" : [ "altura", "atual", "atualizadaEm", "autorId", "autorUsername", "criadaEm", "hashConteudo", "historico", "id", "largura", "status", "tipo" ]
+      },
+      "HistoricoModeracaoItem" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "origem" : {
+            "type" : "string",
+            "enum" : [ "AUTOMATICA", "HUMANA" ]
+          },
+          "resultado" : {
+            "type" : "string",
+            "enum" : [ "APROVAR", "REJEITAR", "REVISAR", "FALHA_TECNICA" ]
+          },
+          "motivo" : {
+            "type" : [ "string", "null" ]
+          },
+          "versaoPolitica" : {
+            "type" : "string"
+          },
+          "provedor" : {
+            "type" : [ "string", "null" ]
+          },
+          "versaoModelo" : {
+            "type" : [ "string", "null" ]
+          },
+          "revisorId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "criadoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "criadoEm", "id", "motivo", "origem", "provedor", "resultado", "revisorId", "versaoModelo", "versaoPolitica" ]
+      },
+      "PaginaResponseFotoModeracaoAdminResponse" : {
+        "type" : "object",
+        "properties" : {
+          "itens" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FotoModeracaoAdminResponse"
+            }
+          },
+          "pagina" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "itens", "pagina", "total" ]
+      },
+      "LinkResponse" : {
+        "type" : "object",
+        "properties" : {
+          "url" : {
+            "type" : "string",
+            "format" : "uri"
+          }
+        },
+        "required" : [ "url" ]
+      },
+      "ResumoCurtidas" : {
+        "type" : "object",
+        "properties" : {
+          "quantidade" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "curtidaPorMim" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "curtidaPorMim", "quantidade" ]
+      },
+      "PaginaCursorComentarioResponse" : {
+        "type" : "object",
+        "properties" : {
+          "itens" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ComentarioResponse"
+            }
+          },
+          "proximoCursor" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "itens", "proximoCursor" ]
+      },
+      "CsrfToken" : {
+        "type" : "object",
+        "properties" : {
+          "token" : {
+            "type" : "string"
+          },
+          "parameterName" : {
+            "type" : "string"
+          },
+          "headerName" : {
+            "type" : "string"
+          }
+        }
+      },
+      "SessaoResumoResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "canal" : {
+            "type" : "string"
+          },
+          "descricao" : {
+            "type" : [ "string", "null" ]
+          },
+          "criadaEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "ultimaAtividadeEm" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "expiraEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "atual" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "atual", "canal", "criadaEm", "descricao", "expiraEm", "id", "ultimaAtividadeEm" ]
+      }
+    },
+    "securitySchemes" : {
+      "bearer" : {
+        "type" : "http",
+        "scheme" : "bearer"
+      }
+    }
+  }
+}

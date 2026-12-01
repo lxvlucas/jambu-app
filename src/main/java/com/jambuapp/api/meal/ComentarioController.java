@@ -14,9 +14,9 @@ public class ComentarioController {
     public ComentarioController(ComentarioService comentarios) { this.comentarios = comentarios; }
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ComentarioService.ComentarioResponse comentar(@AuthenticationPrincipal UsuarioAutenticado principal,
+    public ComentarioResponse comentar(@AuthenticationPrincipal UsuarioAutenticado principal,
             @PathVariable UUID id, @RequestHeader("Idempotency-Key") String chave,
-            @Valid @RequestBody ComentarioService.ComentarioRequest request) {
+            @Valid @RequestBody ComentarioRequest request) {
         return comentarios.comentar(principal.usuarioId(), id, chave, request);
     }
     @DeleteMapping("/{comentarioId}")
@@ -26,7 +26,7 @@ public class ComentarioController {
         comentarios.excluir(principal.usuarioId(), id, comentarioId);
     }
     @GetMapping
-    public PaginaCursor<ComentarioService.ComentarioResponse> listar(@PathVariable UUID id,
+    public PaginaCursor<ComentarioResponse> listar(@PathVariable UUID id,
             @RequestParam(required = false) String cursor, @RequestParam(defaultValue = "20") int limite) {
         return comentarios.listar(id, cursor, limite);
     }

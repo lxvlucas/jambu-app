@@ -54,6 +54,6 @@ public class UsuarioController {
     public PaginaCursor<MealResponse> meals(@AuthenticationPrincipal UsuarioAutenticado principal, @PathVariable UUID id, @RequestParam(required = false) String cursor,
             @RequestParam(defaultValue = "20") int limite) {
         usuarios.consultar(id);
-        return meals.listar(principal.usuarioId(), id, null, null, cursor, limite);
+        return meals.listar(principal.usuarioId(), id, null, cursor, limite);
     }
 }

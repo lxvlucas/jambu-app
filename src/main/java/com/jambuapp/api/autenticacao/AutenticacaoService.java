@@ -202,6 +202,4 @@ public class AutenticacaoService {
     private static Resultado falha(String codigo) { return new Resultado(null, erro(codigo, "Entre novamente para continuar.")); }
     private record Emissao(SessaoResponse resposta, TokenRenovacao refresh) {}
     private record Resultado(SessaoResponse resposta, RegraNegocioException falha) {}
-    public record SessaoResumoResponse(UUID id, String canal, String descricao, Instant criadaEm,
-            Instant ultimaAtividadeEm, Instant expiraEm, boolean atual) {}
 }

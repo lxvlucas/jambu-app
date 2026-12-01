@@ -23,8 +23,8 @@ public class ConsultaMealService {
         var meal = meals.findByIdAndExcluidaEmIsNull(id).orElseThrow(RegraNegocioException::inexistente);
         return cards.montar(leitor, List.of(meal)).getFirst();
     }
-    public PaginaCursor<MealResponse> listar(UUID leitor, UUID autor, UUID restaurante, UUID timeline, String cursor, int limite) {
-        return pagina(leitor, cursor, limite, (posicao, pagina) -> meals.buscarIds(autor, restaurante, timeline,
+    public PaginaCursor<MealResponse> listar(UUID leitor, UUID autor, UUID restaurante, String cursor, int limite) {
+        return pagina(leitor, cursor, limite, (posicao, pagina) -> meals.buscarIds(autor, restaurante,
                 posicao.instante(), posicao.id(), pagina));
     }
     /** Feed (T19): abas "Para você" e "Seguindo"; o restaurante vem do catálogo do Jambu, nunca do Google. */

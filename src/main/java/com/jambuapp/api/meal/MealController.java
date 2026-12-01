@@ -34,5 +34,4 @@ public class MealController {
     public LinkResponse link(@AuthenticationPrincipal UsuarioAutenticado principal, @PathVariable UUID id) {
         return new LinkResponse(meals.gerarLink(principal.usuarioId(), id));
     }
-    public record LinkResponse(URI url) {}
 }

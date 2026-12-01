@@ -94,9 +94,10 @@ try {
         if (-not $existente) { throw 'Chave da carga já usada com outro conteúdo, sem o post esperado; confira os dados locais.' }
         $ids += $existente.id
     }
-    $timeline = (Solicitar 'GET' '/api/timeline?limite=50' $null $contas[0].Headers).Dados
+    # O feed "Para você" traz todos os posts, inclusive os próprios (a timeline saiu na fase 3).
+    $feed = (Solicitar 'GET' '/api/feed?aba=PARA_VOCE&limite=50' $null $contas[0].Headers).Dados
     foreach ($id in $ids) {
-        if ($id -notin @($timeline.itens.id)) { throw 'Meal da carga ausente na timeline; confira exclusões e dados locais.' }
+        if ($id -notin @($feed.itens.id)) { throw 'Meal da carga ausente no feed; confira exclusões e dados locais.' }
     }
     [pscustomobject]@{
         Usuarios = @($contas.Username)

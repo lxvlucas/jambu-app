@@ -1,5 +1,6 @@
 package com.jambuapp.api.foto;
 
+import org.jspecify.annotations.Nullable;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -9,9 +10,9 @@ public record FotoResponse(
         boolean atual,
         int largura,
         int altura,
-        String url,
-        String urlMiniatura,
-        String mensagem,
+        @Nullable String url,
+        @Nullable String urlMiniatura,
+        @Nullable String mensagem,
         Instant criadaEm,
         Instant atualizadaEm) {
 

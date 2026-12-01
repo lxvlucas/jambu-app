@@ -49,8 +49,6 @@ public class RevisaoRestauranteService {
                 "select count(*) from retornos_restaurantes where tipo = 'CORRECAO' and resolvido_em is null", Long.class);
         return new PaginaResponse<>(itens, pagina, total == null ? 0 : total);
     }
-    public record CorrecaoPendenteResponse(UUID id, UUID restauranteId, String nomeAtual, long versaoRestaurante,
-            String nomeSugerido, String observacao, UUID usuarioId, java.time.Instant criadoEm) {}
     public RestauranteResumo revisar(UUID revisor, UUID id, RevisaoRestauranteRequest request) {
         exigirRevisor(revisor);
         catalogo.bloquearCatalogo();

@@ -49,5 +49,4 @@ public class CurtidaService {
     private void exigirAtiva(UUID mealId) {
         if (meals.findByIdAndExcluidaEmIsNull(mealId).isEmpty()) throw RegraNegocioException.inexistente();
     }
-    public record ResumoCurtidas(long quantidade, boolean curtidaPorMim) {}
 }

@@ -12,7 +12,7 @@ public class ImportacaoOvertureController {
     private final ImportacaoOvertureService service;
     public ImportacaoOvertureController(ImportacaoOvertureService service) { this.service = service; }
     @PostMapping
-    public ResponseEntity<ImportacaoOvertureService.Resultado> importar(@AuthenticationPrincipal UsuarioAutenticado principal,
+    public ResponseEntity<ImportacaoOvertureResultado> importar(@AuthenticationPrincipal UsuarioAutenticado principal,
             @Valid @RequestBody ImportacaoOvertureRequest request) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.importar(principal.usuarioId(), request));
     }

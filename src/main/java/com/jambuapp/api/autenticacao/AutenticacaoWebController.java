@@ -50,6 +50,4 @@ public class AutenticacaoWebController {
         return ResponseCookie.from(COOKIE, token).httpOnly(true).secure(config.cookieSeguro()).sameSite("Strict")
                 .path("/api/auth/web").maxAge(prazo.isNegative() ? Duration.ZERO : prazo).build().toString();
     }
-    public record OperacaoWebRequest(@NotNull UUID operacaoId) {}
-    public record AcessoWebResponse(String token, Instant expiraEm, UUID sessaoId, Instant expiraSessaoEm) {}
 }
