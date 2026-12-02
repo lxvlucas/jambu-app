@@ -58,8 +58,9 @@ public class RestauranteLocalService {
         return new DadosLocais(RestauranteResumo.de(r),
                 estatistica == null ? null : estatistica.getNotaMedia().setScale(2, RoundingMode.HALF_UP),
                 estatistica == null ? 0 : estatistica.getQuantidade(),
+                estatistica == null ? 0 : estatistica.getQuantidadePratos(),
                 estatistica == null ? null : estatistica.getUltimaAvaliacaoEm());
     }
     public record DadosLocais(RestauranteResumo restaurante, BigDecimal notaMedia, long quantidadeAvaliacoes,
-            java.time.Instant ultimaAvaliacaoEm) {}
+            long quantidadePratos, java.time.Instant ultimaAvaliacaoEm) {}
 }

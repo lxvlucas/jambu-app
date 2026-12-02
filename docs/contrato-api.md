@@ -42,7 +42,7 @@ e `/api/timeline` saíram na fase 3.
 | `GET /api/usuarios/me` | Dados privados da própria conta |
 | `PUT /api/usuarios/me` | Atualiza username, e-mail, nome e bio |
 | `GET /api/usuarios?termo=&pagina=0&limite=20` | Busca: id e username |
-| `GET /api/usuarios/{id}` | Perfil: id, username, seguidores, seguindo, quantidadeMeals e foto aprovada opcional |
+| `GET /api/usuarios/{id}` | Perfil: id, username, seguidores, seguindo, quantidadeMeals, foto aprovada opcional e `seguidoPorMim` (quem lê segue a pessoa; false no próprio perfil) |
 | `PUT /api/usuarios/{id}/seguimento` | 204; seguir, idempotente |
 | `DELETE /api/usuarios/{id}/seguimento` | 204; deixar de seguir, idempotente |
 | `GET /api/usuarios/{id}/seguidores` | Lista paginada de id e username |
@@ -69,8 +69,8 @@ e `/api/timeline` saíram na fase 3.
 | `GET /api/moderacao/restaurantes/retornos` | Fila paginada das correções sugeridas pela 2ª conta, só founders |
 | `POST /api/moderacao/restaurantes/{id}/revisao` | Revisão/correção com versão e auditoria; resolve as correções sugeridas do lugar |
 | `POST /api/moderacao/restaurantes/importacoes/overture` | Importação administrativa de lote GeoJSON |
-| `GET /api/restaurantes/{id}` | Perfil só com dados do Jambu; nota e `ultimaAvaliacaoEm` ausentes quando não há Meals |
-| `GET /api/restaurantes/{id}/meals` | Meals ativas, por cursor |
+| `GET /api/restaurantes/{id}` | Perfil só com dados do Jambu; nota e `ultimaAvaliacaoEm` ausentes quando não há Meals; `quantidadePratos`: pratos avaliados nos posts ativos |
+| `GET /api/restaurantes/{id}/meals?ordem=RECENTES\|ANTIGAS\|CURTIDAS&cursor=` | Meals ativas, por cursor, nos filtros da tela (padrão RECENTES; CURTIDAS desempata pela mais recente). O cursor só vale na ordem em que foi gerado (outra → 400) |
 | `GET /api/restaurantes/{id}/confirmacao` | `{ "podeConfirmar": true }` quando o app deve perguntar "Nome e bairro estão certos?" |
 | `POST /api/restaurantes/{id}/retornos` | Resposta da 2ª conta a "Nome e bairro estão certos?": `CONFIRMACAO` verifica, `CORRECAO` mantém provisório |
 | `POST /api/meals` | 201, exige `Idempotency-Key`; header Location |

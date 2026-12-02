@@ -1248,6 +1248,9 @@
             "format" : "int64",
             "type" : "integer"
           },
+          "seguidoPorMim" : {
+            "type" : "boolean"
+          },
           "seguidores" : {
             "format" : "int64",
             "type" : "integer"
@@ -1260,7 +1263,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "bio", "foto", "id", "nome", "quantidadeMeals", "seguidores", "seguindo", "username" ],
+        "required" : [ "bio", "foto", "id", "nome", "quantidadeMeals", "seguidoPorMim", "seguidores", "seguindo", "username" ],
         "type" : "object"
       },
       "PerguntaConfirmacaoResponse" : {
@@ -1420,6 +1423,10 @@
             "format" : "int64",
             "type" : "integer"
           },
+          "quantidadePratos" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
           "salvoPorMim" : {
             "type" : "boolean"
           },
@@ -1436,7 +1443,7 @@
             "type" : "integer"
           }
         },
-        "required" : [ "atribuicaoCatalogo", "atribuicaoGoogleMaps", "atribuicoes", "bairro", "categoria", "dadosExternosDisponiveis", "endereco", "googleMapsUri", "googlePlaceId", "id", "latitude", "longitude", "nome", "notaMedia", "origem", "overtureId", "quantidadeAvaliacoes", "salvoPorMim", "situacao", "ultimaAvaliacaoEm", "versao" ],
+        "required" : [ "atribuicaoCatalogo", "atribuicaoGoogleMaps", "atribuicoes", "bairro", "categoria", "dadosExternosDisponiveis", "endereco", "googleMapsUri", "googlePlaceId", "id", "latitude", "longitude", "nome", "notaMedia", "origem", "overtureId", "quantidadeAvaliacoes", "quantidadePratos", "salvoPorMim", "situacao", "ultimaAvaliacaoEm", "versao" ],
         "type" : "object"
       },
       "RestauranteResumido" : {
@@ -3552,6 +3559,15 @@
             "default" : 20,
             "format" : "int32",
             "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "ordem",
+          "required" : false,
+          "schema" : {
+            "default" : "RECENTES",
+            "enum" : [ "RECENTES", "ANTIGAS", "CURTIDAS" ],
+            "type" : "string"
           }
         } ],
         "responses" : {

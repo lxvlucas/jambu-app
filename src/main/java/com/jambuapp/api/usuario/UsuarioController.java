@@ -33,7 +33,9 @@ public class UsuarioController {
         return usuarios.atualizar(principal, request);
     }
     @GetMapping("/{id}")
-    public PerfilResponse consultar(@PathVariable UUID id) { return usuarios.consultar(id); }
+    public PerfilResponse consultar(@AuthenticationPrincipal UsuarioAutenticado principal, @PathVariable UUID id) {
+        return usuarios.consultar(id, principal.usuarioId());
+    }
     @PutMapping("/{id}/seguimento")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void seguir(@AuthenticationPrincipal UsuarioAutenticado principal, @PathVariable UUID id) { seguimentos.seguir(principal.usuarioId(), id); }

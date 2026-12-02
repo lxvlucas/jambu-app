@@ -27,6 +27,23 @@ public class ConsultaMealService {
         return pagina(leitor, cursor, limite, (posicao, pagina) -> meals.buscarIds(autor, restaurante,
                 posicao.instante(), posicao.id(), pagina));
     }
+    /** Posts do restaurante nos filtros da tela; o cursor só vale na ordem em que foi gerado. */
+    public PaginaCursor<MealResponse> doRestaurante(UUID leitor, UUID restaurante, OrdemMeals ordem, String cursor, int limite) {
+        return switch (ordem) {
+            case RECENTES -> listar(leitor, null, restaurante, cursor, limite);
+            case ANTIGAS -> pagina(leitor, cursor, limite, (posicao, pagina) -> meals.buscarIdsAntigos(restaurante,
+                    posicao.instante(), posicao.id(), pagina));
+            case CURTIDAS -> maisCurtidos(leitor, restaurante, cursor, limite);
+        };
+    }
+    private PaginaCursor<MealResponse> maisCurtidos(UUID leitor, UUID restaurante, String cursor, int limite) {
+        Paginacao.limite(limite);
+        int posicao = CursorPosicao.ler(cursor);
+        var ids = meals.buscarIdsMaisCurtidos(restaurante, posicao, limite + 1);
+        boolean mais = ids.size() > limite;
+        var selecionados = ids.subList(0, Math.min(limite, ids.size()));
+        return new PaginaCursor<>(cardsDe(leitor, selecionados), mais ? CursorPosicao.codificar(posicao + limite) : null);
+    }
     /** Feed (T19): abas "Para você" e "Seguindo"; o restaurante vem do catálogo do Jambu, nunca do Google. */
     public PaginaCursor<MealResponse> feed(UUID usuario, AbaFeed aba, String cursor, int limite) {
         return pagina(usuario, cursor, limite, (posicao, pagina) -> meals.buscarIdsFeed(usuario, aba == AbaFeed.SEGUINDO,

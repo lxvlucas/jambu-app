@@ -32,13 +32,16 @@ public class UsuarioService {
         return PaginaResponse.de(usuarios.findByUsernameContainingIgnoreCase(Paginacao.termo(termo),
                 Paginacao.pagina(pagina, limite, "username")).map(UsuarioResumoResponse::de));
     }
-    public PerfilResponse consultar(UUID id) {
+    public PerfilResponse consultar(UUID id) { return consultar(id, null); }
+    /** Perfil para quem lê: com `seguidoPorMim`. */
+    public PerfilResponse consultar(UUID id, UUID leitor) {
         var usuario = obter(id);
         var foto = fotosPerfil.findByUsuarioAtivoIdAndStatus(id, StatusModeracaoFoto.APROVADA)
                 .map(FotoPublicaResponse::de)
                 .orElse(null);
         return new PerfilResponse(id, usuario.getUsername(), usuario.getNome(), usuario.getBio(), seguimentos.countBySeguidoId(id),
-                seguimentos.countBySeguidorId(id), meals.countByAutorIdAndExcluidaEmIsNull(id), foto);
+                seguimentos.countBySeguidorId(id), meals.countByAutorIdAndExcluidaEmIsNull(id), foto,
+                leitor != null && !leitor.equals(id) && seguimentos.existsBySeguidorIdAndSeguidoId(leitor, id));
     }
     public ContaResponse conta(UUID id) { return ContaResponse.de(obter(id)); }
     @Transactional

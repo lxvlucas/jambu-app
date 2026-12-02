@@ -22,6 +22,24 @@ public interface MealRepository extends JpaRepository<Meal, UUID> {
             """, nativeQuery = true)
     List<UUID> buscarIds(UUID autor, UUID restaurante, Instant instante, UUID ultimoId, Pageable pagina);
 
+    // Restaurante, "Mais antigas": do mais velho para o mais novo, cursor (publicada_em, id) crescente.
+    @Query(value = """
+            select m.id from meals m
+            where m.excluida_em is null and m.restaurante_id = :restaurante
+              and (cast(:instante as timestamptz) is null or (m.publicada_em, m.id) > (:instante, :ultimoId))
+            order by m.publicada_em, m.id
+            """, nativeQuery = true)
+    List<UUID> buscarIdsAntigos(UUID restaurante, Instant instante, UUID ultimoId, Pageable pagina);
+
+    // Restaurante, "Mais curtidas" (empate: a mais recente). A contagem muda entre páginas: posição numérica.
+    @Query(value = """
+            select m.id from meals m
+            where m.excluida_em is null and m.restaurante_id = :restaurante
+            order by (select count(*) from curtidas c where c.meal_id = m.id) desc, m.publicada_em desc, m.id desc
+            limit :limite offset :posicao
+            """, nativeQuery = true)
+    List<UUID> buscarIdsMaisCurtidos(UUID restaurante, int posicao, int limite);
+
     // Feed (T19): "Para você" traz todos, inclusive os próprios posts (decisão 3 de 01/12, revê a RN-32);
     // na aba SEGUINDO, só de quem a pessoa segue (ninguém segue a si mesmo).
     @Query(value = """
@@ -54,8 +72,8 @@ public interface MealRepository extends JpaRepository<Meal, UUID> {
 
     @Query(value = """
             select medias.restaurante_id as "restauranteId", avg(medias.nota) as "notaMedia", count(*) as "quantidade",
-                   max(medias.publicada_em) as "ultimaAvaliacaoEm"
-            from (select m.id, m.restaurante_id, m.publicada_em, avg(d.nota) as nota
+                   sum(medias.pratos) as "quantidadePratos", max(medias.publicada_em) as "ultimaAvaliacaoEm"
+            from (select m.id, m.restaurante_id, m.publicada_em, avg(d.nota) as nota, count(d.id) as pratos
                   from meals m join dishes d on d.meal_id = m.id
                   where m.excluida_em is null and m.restaurante_id in (:ids)
                   group by m.id, m.restaurante_id, m.publicada_em) medias
@@ -67,6 +85,7 @@ public interface MealRepository extends JpaRepository<Meal, UUID> {
         UUID getRestauranteId();
         BigDecimal getNotaMedia();
         long getQuantidade();
+        long getQuantidadePratos();
         Instant getUltimaAvaliacaoEm();
     }
 }
