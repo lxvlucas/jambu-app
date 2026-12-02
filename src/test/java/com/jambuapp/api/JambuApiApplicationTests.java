@@ -981,6 +981,86 @@ class JambuApiApplicationTests {
     }
 
     @Test
+    void explorarComLocalizacaoTrazEmAltaDaRegiaoRestaurantesEPessoasParaSeguir() throws Exception {
+        // Explorar (01/12): "em alta" = posts dos últimos 7 dias num raio de 20 km, por 2 × curtidas + comentários.
+        // Coordenadas isoladas (-10, -50): nenhum outro teste publica perto daqui.
+        var leitor = conta();
+        var autorA = conta();
+        var autorB = conta();
+        var seguido = conta();
+        var autorLonge = conta();
+        String tokenLeitor = auth.login(new LoginRequest(leitor.username(), SENHA)).token();
+        String tokenA = auth.login(new LoginRequest(autorA.username(), SENHA)).token();
+        String tokenB = auth.login(new LoginRequest(autorB.username(), SENHA)).token();
+        String tokenSeguido = auth.login(new LoginRequest(seguido.username(), SENHA)).token();
+        UUID perto = restauranteEm(-10.0, -50.0);
+        UUID perto2 = restauranteEm(-10.1, -50.0);   // ~11 km
+        UUID longe = restauranteEm(-10.5, -50.0);    // ~55 km
+        clock.agora = AGORA.minus(Duration.ofDays(8));
+        restaurante = perto;
+        var velho = publicar(autorB.id(), "5");
+        clock.agora = AGORA;
+        var a = publicar(autorA.id(), "4");
+        var c = publicar(seguido.id(), "5");
+        restaurante = perto2;
+        var b = publicar(autorB.id(), "4");
+        restaurante = longe;
+        var x = publicar(autorLonge.id(), "5");
+        for (String token : List.of(tokenLeitor, tokenB))
+            http("PUT", "/api/meals/" + a.id() + "/curtida", token, null, null);
+        http("PUT", "/api/meals/" + b.id() + "/curtida", tokenLeitor, null, null);
+        http("POST", "/api/meals/" + b.id() + "/comentarios", tokenA, "{\"texto\":\"Bom demais\"}", "explorar-c1");
+        for (String token : List.of(tokenLeitor, tokenA, tokenB, tokenSeguido)) {
+            http("PUT", "/api/meals/" + x.id() + "/curtida", token, null, null);
+            http("PUT", "/api/meals/" + velho.id() + "/curtida", token, null, null);
+        }
+        seguimentos.seguir(leitor.id(), seguido.id());
+
+        var resposta = http("GET", "/api/explorar?lat=-10.0&lon=-50.0", tokenLeitor, null, null);
+        assertThat(resposta.statusCode()).isEqualTo(200);
+        var corpo = json.readTree(resposta.body());
+        assertThat(corpo.path("regiao").isNull()).isTrue();
+        // a (2 curtidas = 4) > b (1 curtida + 1 comentário = 3) > c (0); longe e com mais de 7 dias ficam fora.
+        assertThat(texto(corpo.path("emAlta"), "id")).containsExactly(a.id().toString(), b.id().toString(), c.id().toString());
+        List<String> restaurantesEmAlta = new ArrayList<>();
+        corpo.path("restaurantesEmAlta").forEach(r -> restaurantesEmAlta.add(r.path("restaurante").path("id").asString()));
+        assertThat(restaurantesEmAlta).containsExactly(perto.toString(), perto2.toString());
+        // Quem mais publicou na região (b e o post velho contam), que eu não sigo, sem mim.
+        assertThat(texto(corpo.path("pessoasParaSeguir"), "id")).containsExactly(autorB.id().toString(), autorA.id().toString());
+    }
+
+    @Test
+    void explorarSemLocalizacaoUsaARegiaoDosMeusPostsOuOGeralEValidaCoordenadas() throws Exception {
+        var eu = conta();
+        var vizinho = conta();
+        var distante = conta();
+        var novato = conta();
+        String token = auth.login(new LoginRequest(eu.username(), SENHA)).token();
+        String tokenNovato = auth.login(new LoginRequest(novato.username(), SENHA)).token();
+        for (String consulta : List.of("lat=91&lon=-50", "lat=-10&lon=-181", "lat=NaN&lon=-50", "lat=-10", "lon=-50", "lat=abc&lon=1"))
+            assertThat(http("GET", "/api/explorar?" + consulta, token, null, null).statusCode()).as(consulta).isEqualTo(400);
+        assertThat(http("GET", "/api/explorar", null, null, null).statusCode()).isEqualTo(401);
+        // Sem lat/lon: a região é o centro dos restaurantes onde eu já publiquei (-20, -60).
+        restaurante = restauranteEm(-20.0, -60.0);
+        publicar(eu.id(), "4");
+        restaurante = restauranteEm(-20.05, -60.0);
+        var doVizinho = publicar(vizinho.id(), "4");
+        restaurante = restauranteEm(-20.5, -60.0);
+        var longe = publicar(distante.id(), "5");
+        var meu = texto(json.readTree(http("GET", "/api/explorar", token, null, null).body()).path("emAlta"), "id");
+        assertThat(meu).contains(doVizinho.id().toString()).doesNotContain(longe.id().toString());
+        // Sem posts e sem localização: o geral (nunca vazio quando há posts), sem rótulo de região.
+        var geral = json.readTree(http("GET", "/api/explorar", tokenNovato, null, null).body());
+        assertThat(geral.path("emAlta").isEmpty()).isFalse();
+        assertThat(geral.path("regiao").isNull()).isTrue();
+        // Rótulo pelo bairro mais próximo do ponto (V15), quando há posts na região.
+        restaurante = restauranteEm(-2.5360356, -44.2687864);
+        publicar(vizinho.id(), "4");
+        var bairro = json.readTree(http("GET", "/api/explorar?lat=-2.5360356&lon=-44.2687864", tokenNovato, null, null).body());
+        assertThat(bairro.path("regiao").asString()).isEqualTo("Alemanha e arredores");
+    }
+
+    @Test
     void dataDaRefeicaoNoFuturoERecusadaNaPublicacaoENaEdicao() {
         // AGORA = 19/10/2026 12:00 em São Luís.
         UUID autor = conta().id();
@@ -1868,6 +1948,15 @@ class JambuApiApplicationTests {
         return ids;
     }
     /** Valores de um campo em cada item de um array JSON. */
+    /** Restaurante do catálogo com pin, para os testes do Explorar (raio de 20 km). */
+    private UUID restauranteEm(double latitude, double longitude) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("""
+                insert into restaurantes(id, google_place_id, places_validado_em, origem, latitude, longitude)
+                values (?, ?, ?, 'GOOGLE_PLACES', ?, ?)""", id, "teste_" + id, java.sql.Timestamp.from(clock.instant()),
+                latitude, longitude);
+        return id;
+    }
     private static List<String> texto(JsonNode itens, String campo) {
         List<String> valores = new ArrayList<>();
         itens.forEach(item -> valores.add(item.path(campo).asString()));

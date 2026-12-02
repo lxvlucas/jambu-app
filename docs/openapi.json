@@ -384,6 +384,33 @@
         "required" : [ "foto", "id", "nome", "nota", "preco" ],
         "type" : "object"
       },
+      "ExplorarResponse" : {
+        "properties" : {
+          "emAlta" : {
+            "items" : {
+              "$ref" : "#/components/schemas/MealResponse"
+            },
+            "type" : "array"
+          },
+          "pessoasParaSeguir" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PessoaSugerida"
+            },
+            "type" : "array"
+          },
+          "regiao" : {
+            "type" : [ "string", "null" ]
+          },
+          "restaurantesEmAlta" : {
+            "items" : {
+              "$ref" : "#/components/schemas/RestauranteResumido"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "emAlta", "pessoasParaSeguir", "regiao", "restaurantesEmAlta" ],
+        "type" : "object"
+      },
       "FotoModeracaoAdminResponse" : {
         "properties" : {
           "altura" : {
@@ -1219,6 +1246,33 @@
           }
         },
         "required" : [ "podeConfirmar" ],
+        "type" : "object"
+      },
+      "PessoaSugerida" : {
+        "properties" : {
+          "avatar" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/FotoPublicaResponse"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "nome" : {
+            "type" : "string"
+          },
+          "quantidadeMeals" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "username" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "avatar", "id", "nome", "quantidadeMeals", "username" ],
         "type" : "object"
       },
       "ReautenticarRequest" : {
@@ -2130,6 +2184,41 @@
           }
         },
         "tags" : [ "restaurante-salvo-controller" ]
+      }
+    },
+    "/api/explorar" : {
+      "get" : {
+        "operationId" : "explorar",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "lat",
+          "required" : false,
+          "schema" : {
+            "format" : "double",
+            "type" : [ "number", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "lon",
+          "required" : false,
+          "schema" : {
+            "format" : "double",
+            "type" : [ "number", "null" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ExplorarResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "explorar-controller" ]
       }
     },
     "/api/feed" : {
