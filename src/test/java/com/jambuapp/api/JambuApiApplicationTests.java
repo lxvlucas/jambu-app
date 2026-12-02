@@ -1061,6 +1061,50 @@ class JambuApiApplicationTests {
     }
 
     @Test
+    void buscaNoServidorAchaPratosRestaurantesEPessoasSemAcentoNemMaiusculaPeloRankDoApp() throws Exception {
+        // Busca do Explorar (01/12), igual a matchRank do app: 0 começa com o termo, 1 alguma palavra começa, 2 no meio.
+        String t = "zq" + (UUID.randomUUID().toString() + UUID.randomUUID()).replaceAll("[^a-f]", "").substring(0, 5);
+        var autor = conta();
+        var leitor = conta();
+        String token = auth.login(new LoginRequest(leitor.username(), SENHA)).token();
+        var noMeio = publicarPrato(autor.id(), "Caldoabc" + t);
+        clock.agora = AGORA.plusSeconds(60);
+        var palavra = publicarPrato(autor.id(), "Caldo " + t + " da casa");
+        var comeco = publicarPrato(autor.id(), t + " frito");
+        var excluida = publicarPrato(autor.id(), t + " excluído");
+        meals.excluir(autor.id(), excluida.id());
+        UUID cafe = restauranteComNome("Café " + t, "cafe " + t, "ATIVO");
+        UUID bar = restauranteComNome("Bar do " + t.toUpperCase(), "bar do " + t, "ATIVO");
+        restauranteComNome("Café " + t + " Fechado", "cafe " + t + " fechado", "REJEITADO");
+        var maria = conta();
+        var comUsername = conta();
+        jdbc.update("update usuarios set nome = ? where id = ?", "Maria " + t.toUpperCase(), maria.id());
+        jdbc.update("update usuarios set username = ? where id = ?", t + "_chef", comUsername.id());
+
+        var resposta = http("GET", "/api/busca?q=" + t.toUpperCase(), token, null, null);
+        assertThat(resposta.statusCode()).isEqualTo(200);
+        var corpo = json.readTree(resposta.body());
+        assertThat(texto(corpo.path("pratos"), "id"))
+                .containsExactly(comeco.id().toString(), palavra.id().toString(), noMeio.id().toString());
+        List<String> restaurantes = new ArrayList<>();
+        corpo.path("restaurantes").forEach(r -> restaurantes.add(r.path("restaurante").path("id").asString()));
+        assertThat(restaurantes).containsExactly(bar.toString(), cafe.toString());
+        assertThat(texto(corpo.path("pessoas"), "id")).containsExactly(comUsername.id().toString(), maria.id().toString());
+        // Sem acento, com maiúscula e com @ no começo (como o app).
+        var semAcento = json.readTree(http("GET", "/api/busca?q=CAFE%20" + t, token, null, null).body());
+        restaurantes.clear();
+        semAcento.path("restaurantes").forEach(r -> restaurantes.add(r.path("restaurante").path("id").asString()));
+        assertThat(restaurantes).containsExactly(cafe.toString());
+        var comArroba = json.readTree(http("GET", "/api/busca?q=%40" + t + "_ch", token, null, null).body());
+        assertThat(texto(comArroba.path("pessoas"), "id")).containsExactly(comUsername.id().toString());
+        // Validação: termo curto ou vazio → 400; sem login → 401.
+        for (String q : List.of("a", "%20%20", "%40", "!!"))
+            assertThat(http("GET", "/api/busca?q=" + q, token, null, null).statusCode()).as(q).isEqualTo(400);
+        assertThat(http("GET", "/api/busca?q=" + "a".repeat(101), token, null, null).statusCode()).isEqualTo(400);
+        assertThat(http("GET", "/api/busca?q=" + t, null, null, null).statusCode()).isEqualTo(401);
+    }
+
+    @Test
     void dataDaRefeicaoNoFuturoERecusadaNaPublicacaoENaEdicao() {
         // AGORA = 19/10/2026 12:00 em São Luís.
         UUID autor = conta().id();
@@ -1955,6 +1999,18 @@ class JambuApiApplicationTests {
                 insert into restaurantes(id, google_place_id, places_validado_em, origem, latitude, longitude)
                 values (?, ?, ?, 'GOOGLE_PLACES', ?, ?)""", id, "teste_" + id, java.sql.Timestamp.from(clock.instant()),
                 latitude, longitude);
+        return id;
+    }
+    private MealResponse publicarPrato(UUID autor, String nomePrato) {
+        return meals.publicar(autor, UUID.randomUUID().toString(), new MealRequest(restaurante,
+                List.of(new DishRequest(null, nomePrato, new BigDecimal("4"), foto(autor))), null, null, null, null));
+    }
+    private UUID restauranteComNome(String nome, String nomeNormalizado, String situacao) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("""
+                insert into restaurantes(id, google_place_id, places_validado_em, origem, situacao, nome, nome_normalizado)
+                values (?, ?, ?, 'GOOGLE_PLACES', ?, ?, ?)""", id, "teste_" + id, java.sql.Timestamp.from(clock.instant()),
+                situacao, nome, nomeNormalizado);
         return id;
     }
     private static List<String> texto(JsonNode itens, String campo) {
