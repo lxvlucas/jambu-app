@@ -1020,8 +1020,10 @@ class JambuApiApplicationTests {
         assertThat(resposta.statusCode()).isEqualTo(200);
         var corpo = json.readTree(resposta.body());
         assertThat(corpo.path("regiao").isNull()).isTrue();
-        // a (2 curtidas = 4) > b (1 curtida + 1 comentário = 3) > c (0); longe e com mais de 7 dias ficam fora.
-        assertThat(texto(corpo.path("emAlta"), "id")).containsExactly(a.id().toString(), b.id().toString(), c.id().toString());
+        // Semana primeiro: a (2 curtidas = 4) > b (1 curtida + 1 comentário = 3) > c (0). Depois, para completar até 20,
+        // os mais antigos da região (como o trending do app): o velho vem no fim mesmo com 4 curtidas. Longe fica fora.
+        assertThat(texto(corpo.path("emAlta"), "id"))
+                .containsExactly(a.id().toString(), b.id().toString(), c.id().toString(), velho.id().toString());
         List<String> restaurantesEmAlta = new ArrayList<>();
         corpo.path("restaurantesEmAlta").forEach(r -> restaurantesEmAlta.add(r.path("restaurante").path("id").asString()));
         assertThat(restaurantesEmAlta).containsExactly(perto.toString(), perto2.toString());
