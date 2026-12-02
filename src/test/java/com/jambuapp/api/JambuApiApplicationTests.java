@@ -1107,6 +1107,66 @@ class JambuApiApplicationTests {
     }
 
     @Test
+    void perfilDizSeEuSigoAPessoaERestauranteContaPratosAvaliados() throws Exception {
+        // Fase 5b: o app mostra "Seguir"/"Seguindo" no perfil e "N avaliações · M pratos avaliados" no restaurante.
+        var autor = conta();
+        var leitor = conta();
+        String token = auth.login(new LoginRequest(leitor.username(), SENHA)).token();
+        String perfil = "/api/usuarios/" + autor.id();
+        assertThat(json.readTree(http("GET", perfil, token, null, null).body()).path("seguidoPorMim").asBoolean()).isFalse();
+        assertThat(http("PUT", perfil + "/seguimento", token, null, null).statusCode()).isEqualTo(204);
+        assertThat(json.readTree(http("GET", perfil, token, null, null).body()).path("seguidoPorMim").asBoolean()).isTrue();
+        assertThat(json.readTree(http("GET", "/api/usuarios/" + leitor.id(), token, null, null).body()).path("seguidoPorMim").asBoolean()).isFalse();
+
+        publicar(autor.id(), "4", "3");
+        publicar(leitor.id(), "5");
+        var excluida = publicar(leitor.id(), "2", "2");
+        meals.excluir(leitor.id(), excluida.id());
+        var lugar = json.readTree(http("GET", "/api/restaurantes/" + restaurante, token, null, null).body());
+        assertThat(lugar.path("quantidadeAvaliacoes").asLong()).isEqualTo(2);
+        assertThat(lugar.path("quantidadePratos").asLong()).isEqualTo(3);
+    }
+
+    @Test
+    void postsDoRestauranteNasTresOrdensDaTelaComCursor() throws Exception {
+        // Filtros do restaurante: mais recentes, mais antigas, mais curtidas (empate: a mais recente), em páginas.
+        var autor = conta();
+        var fas = List.of(conta(), conta(), conta());
+        clock.agora = AGORA.minus(Duration.ofHours(3));
+        var velha = publicar(autor.id(), "4");
+        clock.agora = AGORA.minus(Duration.ofHours(2));
+        var meio = publicar(autor.id(), "4");
+        clock.agora = AGORA.minus(Duration.ofHours(1));
+        var nova = publicar(autor.id(), "4");
+        clock.agora = AGORA;
+        String token = auth.login(new LoginRequest(autor.username(), SENHA)).token();
+        for (var fa : fas) {
+            String t = auth.login(new LoginRequest(fa.username(), SENHA)).token();
+            http("PUT", "/api/meals/" + meio.id() + "/curtida", t, null, null);
+        }
+        http("PUT", "/api/meals/" + velha.id() + "/curtida", auth.login(new LoginRequest(fas.getFirst().username(), SENHA)).token(), null, null);
+        String base = "/api/restaurantes/" + restaurante + "/meals?limite=2";
+        Map<String, List<String>> esperado = Map.of(
+                "", List.of(nova.id().toString(), meio.id().toString(), velha.id().toString()),
+                "&ordem=RECENTES", List.of(nova.id().toString(), meio.id().toString(), velha.id().toString()),
+                "&ordem=ANTIGAS", List.of(velha.id().toString(), meio.id().toString(), nova.id().toString()),
+                "&ordem=CURTIDAS", List.of(meio.id().toString(), velha.id().toString(), nova.id().toString()));
+        for (var caso : esperado.entrySet()) {
+            var primeira = json.readTree(http("GET", base + caso.getKey(), token, null, null).body());
+            String cursor = primeira.path("proximoCursor").asString();
+            var segunda = json.readTree(http("GET", base + caso.getKey() + "&cursor=" + cursor, token, null, null).body());
+            List<String> ids = new ArrayList<>(texto(primeira.path("itens"), "id"));
+            ids.addAll(texto(segunda.path("itens"), "id"));
+            assertThat(ids).as(caso.getKey()).containsExactlyElementsOf(caso.getValue());
+            assertThat(segunda.path("proximoCursor").isNull()).as(caso.getKey()).isTrue();
+        }
+        // Ordem desconhecida ou cursor de outra ordem: 400.
+        assertThat(http("GET", base + "&ordem=NOTA", token, null, null).statusCode()).isEqualTo(400);
+        String cursorRecentes = json.readTree(http("GET", base, token, null, null).body()).path("proximoCursor").asString();
+        assertThat(http("GET", base + "&ordem=CURTIDAS&cursor=" + cursorRecentes, token, null, null).statusCode()).isEqualTo(400);
+    }
+
+    @Test
     void dataDaRefeicaoNoFuturoERecusadaNaPublicacaoENaEdicao() {
         // AGORA = 19/10/2026 12:00 em São Luís.
         UUID autor = conta().id();
