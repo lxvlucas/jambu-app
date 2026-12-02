@@ -307,7 +307,7 @@ Duas publicações simultâneas com a mesma foto: só uma leva. O antigo `fotoId
   "notaOverall": 4.25, "review": "...", "reviewMarks": [{ "type": "dish", "start": 2, "end": 7, "dishId": "UUID" }],
   "choiceDishId": "UUID ou null", "modalidade": null, "dataRefeicao": "2026-10-19",
   "publicadaEm": "...", "editadaEm": null, "versao": 0,
-  "curtidas": 2, "comentarios": 3, "curtidaPorMim": true, "seguindoAutor": false
+  "curtidas": 2, "comentarios": 3, "curtidaPorMim": true, "salvaPorMim": false, "seguindoAutor": false
 }
 ```
 
@@ -326,6 +326,21 @@ remontada (P1-5, V19). Se a Meal foi editada, vem editada; se foi excluída, 409
 A comparação normaliza espaços nas bordas dos textos e escala das notas. Ordem dos pratos é
 significativa; data omitida e data explícita são conteúdos diferentes. Publicação e retry não
 chamam Google. Nome/endereço e atribuições são consultados no detalhe de restaurante.
+
+## Salvos (V23)
+
+Salvar e tirar são **idempotentes** (204 sempre; repetir não duplica nem dá erro):
+
+| Rota | Efeito |
+|---|---|
+| `PUT`/`DELETE /api/meals/{id}/salvo` | Salva/tira o post (só post ativo; excluído ou inexistente → 404) |
+| `PUT`/`DELETE /api/restaurantes/{id}/salvo` | Salva/tira o restaurante (inexistente → 404) |
+| `GET /api/eu/salvos/meals?cursor=&limite=` | Meus posts salvos (card único), do salvo mais recente para o mais antigo; post excluído some |
+| `GET /api/eu/salvos/restaurantes?cursor=&limite=` | `{ restaurante, capa, notaMedia, quantidadeAvaliacoes, salvoEm }` |
+
+O card traz `salvaPorMim` e `GET /api/restaurantes/{id}` traz `salvoPorMim`, ambos para quem lê. A capa do restaurante
+salvo é a foto aprovada do 1º prato do post ativo mais recente ali (ou `null`); a nota é a média das meals (decisão 5).
+Cada pessoa só vê os próprios salvos (a rota usa o usuário do token, nunca um id do pedido).
 
 ## Editar e excluir
 

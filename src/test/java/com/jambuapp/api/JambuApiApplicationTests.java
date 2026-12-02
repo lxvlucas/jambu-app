@@ -757,6 +757,82 @@ class JambuApiApplicationTests {
     }
 
     @Test
+    void salvarPostEIdempotenteApareceNosSalvosESomeAoTirarOuExcluir() throws Exception {
+        // Salvos (01/12): salvar e tirar são idempotentes; o card diz se eu salvei; post excluído some dos salvos.
+        var leitor = conta();
+        var autor = conta();
+        String token = auth.login(new LoginRequest(leitor.username(), SENHA)).token();
+        var post = publicar(autor.id(), "4");
+        var outro = publicar(autor.id(), "3");
+        for (int i = 0; i < 2; i++) {
+            assertThat(http("PUT", "/api/meals/" + post.id() + "/salvo", token, null, null).statusCode()).isEqualTo(204);
+            assertThat(http("PUT", "/api/meals/" + outro.id() + "/salvo", token, null, null).statusCode()).isEqualTo(204);
+        }
+        assertThat(card(token, post.id()).path("salvaPorMim").asBoolean()).isTrue();
+        assertThat(salvos(token, "meals")).containsExactlyInAnyOrder(post.id().toString(), outro.id().toString());
+        // Quem não salvou não vê nada nos próprios salvos, e o card diz false.
+        String tokenAutor = auth.login(new LoginRequest(autor.username(), SENHA)).token();
+        assertThat(salvos(tokenAutor, "meals")).isEmpty();
+        assertThat(card(tokenAutor, post.id()).path("salvaPorMim").isBoolean()).isTrue();
+        assertThat(card(tokenAutor, post.id()).path("salvaPorMim").asBoolean()).isFalse();
+        for (int i = 0; i < 2; i++)
+            assertThat(http("DELETE", "/api/meals/" + post.id() + "/salvo", token, null, null).statusCode()).isEqualTo(204);
+        assertThat(card(token, post.id()).path("salvaPorMim").asBoolean()).isFalse();
+        assertThat(salvos(token, "meals")).containsExactly(outro.id().toString());
+        meals.excluir(autor.id(), outro.id());
+        assertThat(salvos(token, "meals")).isEmpty();
+        assertThat(http("PUT", "/api/meals/" + outro.id() + "/salvo", token, null, null).statusCode()).isEqualTo(404);
+        assertThat(http("PUT", "/api/meals/" + UUID.randomUUID() + "/salvo", token, null, null).statusCode()).isEqualTo(404);
+    }
+
+    @Test
+    void salvosDePostsPaginamPorCursorSemRepetir() throws Exception {
+        var leitor = conta();
+        var autor = conta();
+        String token = auth.login(new LoginRequest(leitor.username(), SENHA)).token();
+        List<String> esperados = new ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            var post = publicar(autor.id(), "4");
+            esperados.add(post.id().toString());
+            http("PUT", "/api/meals/" + post.id() + "/salvo", token, null, null);
+        }
+        List<String> vistos = new ArrayList<>();
+        String cursor = null;
+        do {
+            var resposta = http("GET", "/api/eu/salvos/meals?limite=1" + (cursor == null ? "" : "&cursor=" + cursor), token, null, null);
+            assertThat(resposta.statusCode()).isEqualTo(200);
+            var pagina = json.readTree(resposta.body());
+            pagina.path("itens").forEach(item -> vistos.add(item.path("id").asString()));
+            cursor = pagina.path("proximoCursor").isNull() ? null : pagina.path("proximoCursor").asString();
+        } while (cursor != null);
+        assertThat(vistos).doesNotHaveDuplicates().containsExactlyInAnyOrderElementsOf(esperados);
+    }
+
+    @Test
+    void salvarRestauranteMostraCapaNotaEContagemESalvoPorMim() throws Exception {
+        var leitor = conta();
+        var autor = conta();
+        String token = auth.login(new LoginRequest(leitor.username(), SENHA)).token();
+        String tokenAutor = auth.login(new LoginRequest(autor.username(), SENHA)).token();
+        UUID foto = fotosAprovadas(autor.id(), 1).getFirst();
+        assertThat(http("POST", "/api/meals", tokenAutor, json.writeValueAsString(pedidoPorPrato(null,
+                List.of(prato(null, "Prato", "4.5", foto)))), "rest-salvo").statusCode()).isEqualTo(201);
+        assertThat(http("GET", "/api/restaurantes/" + restaurante, token, null, null).body()).contains("\"salvoPorMim\":false");
+        for (int i = 0; i < 2; i++)
+            assertThat(http("PUT", "/api/restaurantes/" + restaurante + "/salvo", token, null, null).statusCode()).isEqualTo(204);
+        assertThat(json.readTree(http("GET", "/api/restaurantes/" + restaurante, token, null, null).body()).path("salvoPorMim").asBoolean()).isTrue();
+        var item = json.readTree(http("GET", "/api/eu/salvos/restaurantes", token, null, null).body()).path("itens").get(0);
+        assertThat(item.path("restaurante").path("id").asString()).isEqualTo(restaurante.toString());
+        assertThat(item.path("capa").path("id").asString()).isEqualTo(foto.toString());
+        assertThat(item.path("notaMedia").decimalValue()).isEqualByComparingTo("4.5");
+        assertThat(item.path("quantidadeAvaliacoes").asLong()).isEqualTo(1);
+        for (int i = 0; i < 2; i++)
+            assertThat(http("DELETE", "/api/restaurantes/" + restaurante + "/salvo", token, null, null).statusCode()).isEqualTo(204);
+        assertThat(json.readTree(http("GET", "/api/eu/salvos/restaurantes", token, null, null).body()).path("itens").isEmpty()).isTrue();
+        assertThat(http("PUT", "/api/restaurantes/" + UUID.randomUUID() + "/salvo", token, null, null).statusCode()).isEqualTo(404);
+    }
+
+    @Test
     void dataDaRefeicaoNoFuturoERecusadaNaPublicacaoENaEdicao() {
         // AGORA = 19/10/2026 12:00 em São Luís.
         UUID autor = conta().id();
@@ -1634,6 +1710,14 @@ class JambuApiApplicationTests {
     private static List<String> cacheControl(HttpResponse<?> resposta) {
         return Arrays.stream(resposta.headers().firstValue("Cache-Control").orElse("").split(",")).map(String::trim)
                 .filter(d -> !d.isEmpty()).toList();
+    }
+    /** Ids dos meus salvos (meals ou restaurantes), primeira página. */
+    private List<String> salvos(String token, String tipo) throws Exception {
+        var resposta = http("GET", "/api/eu/salvos/" + tipo + "?limite=50", token, null, null);
+        assertThat(resposta.statusCode()).isEqualTo(200);
+        List<String> ids = new ArrayList<>();
+        json.readTree(resposta.body()).path("itens").forEach(item -> ids.add(item.path("id").asString()));
+        return ids;
     }
     /** Item de uma lista paginada (perfil, restaurante) pelo id da Meal, na primeira página. */
     private tools.jackson.databind.JsonNode itemDaLista(String caminho, String token, UUID mealId) throws Exception {

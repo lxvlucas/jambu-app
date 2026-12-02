@@ -16,12 +16,14 @@ class MontadorCardMeal {
     private final CurtidaService curtidas;
     private final ComentarioService comentarios;
     private final SeguimentoService seguimentos;
+    private final SalvoService salvos;
     MontadorCardMeal(FotoTransacionalService fotos, CurtidaService curtidas, ComentarioService comentarios,
-            SeguimentoService seguimentos) {
+            SeguimentoService seguimentos, SalvoService salvos) {
         this.fotos = fotos;
         this.curtidas = curtidas;
         this.comentarios = comentarios;
         this.seguimentos = seguimentos;
+        this.salvos = salvos;
     }
     /** Cards na mesma ordem das Meals recebidas (já carregadas com autor, restaurante e dishes). */
     List<MealResponse> montar(UUID leitor, List<Meal> meals) {
@@ -35,11 +37,12 @@ class MontadorCardMeal {
                 .map(Dish::getFotoId).filter(Objects::nonNull).toList());
         var curtidasPorMeal = curtidas.resumos(leitor, ids);
         var comentariosPorMeal = comentarios.totais(ids);
+        var salvas = salvos.salvasPor(leitor, ids);
         return meals.stream().map(m -> {
             var c = curtidasPorMeal.getOrDefault(m.getId(), SEM_CURTIDAS);
             var autor = m.getAutor().getId();
             return MealResponse.de(m, avatares.get(autor), fotosDosPratos, c.quantidade(),
-                    comentariosPorMeal.getOrDefault(m.getId(), 0L), c.curtidaPorMim(), seguidos.contains(autor));
+                    comentariosPorMeal.getOrDefault(m.getId(), 0L), c.curtidaPorMim(), salvas.contains(m.getId()), seguidos.contains(autor));
         }).toList();
     }
 }

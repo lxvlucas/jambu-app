@@ -32,6 +32,21 @@ public class ConsultaMealService {
         return pagina(usuario, cursor, limite, (posicao, pagina) -> meals.buscarIdsFeed(usuario, aba == AbaFeed.SEGUINDO,
                 posicao.instante(), posicao.id(), pagina));
     }
+    /** Meus posts salvos, do salvo mais recente para o mais antigo (o cursor é a data em que salvei). */
+    public PaginaCursor<MealResponse> salvas(UUID leitor, String cursor, int limite) {
+        Paginacao.limite(limite);
+        var posicao = CursorMeal.ler(cursor);
+        var refs = meals.buscarSalvas(leitor, posicao.instante(), posicao.id(), PageRequest.of(0, limite + 1));
+        if (refs.isEmpty()) return new PaginaCursor<>(List.of(), null);
+        boolean mais = refs.size() > limite;
+        var selecionadas = refs.subList(0, Math.min(limite, refs.size()));
+        var porId = meals.buscarCompletas(selecionadas.stream().map(MealRepository.Salva::getMealId).toList()).stream()
+                .collect(Collectors.toMap(Meal::getId, Function.identity()));
+        var ordenadas = selecionadas.stream().map(s -> porId.get(s.getMealId())).toList();
+        var ultima = selecionadas.getLast();
+        return new PaginaCursor<>(cards.montar(leitor, ordenadas),
+                mais ? new CursorMeal(ultima.getSalvaEm(), ultima.getMealId()).codificar() : null);
+    }
     private PaginaCursor<MealResponse> pagina(UUID leitor, String cursor, int limite,
             BiFunction<CursorMeal, PageRequest, List<UUID>> buscar) {
         Paginacao.limite(limite);

@@ -37,7 +37,9 @@ public class RestauranteController {
         return semCache(restaurantes.selecionar(request));
     }
     @GetMapping("/{id}")
-    public ResponseEntity<RestauranteResponse> consultar(@PathVariable UUID id) { return semCache(restaurantes.consultar(id)); }
+    public ResponseEntity<RestauranteResponse> consultar(@AuthenticationPrincipal UsuarioAutenticado principal, @PathVariable UUID id) {
+        return semCache(restaurantes.consultar(id, principal.usuarioId()));
+    }
     @GetMapping("/{id}/meals")
     public PaginaCursor<MealResponse> meals(@AuthenticationPrincipal UsuarioAutenticado principal, @PathVariable UUID id, @RequestParam(required = false) String cursor,
             @RequestParam(defaultValue = "20") int limite) {

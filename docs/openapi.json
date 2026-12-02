@@ -861,6 +861,9 @@
             },
             "type" : "array"
           },
+          "salvaPorMim" : {
+            "type" : "boolean"
+          },
           "seguindoAutor" : {
             "type" : "boolean"
           },
@@ -869,7 +872,7 @@
             "type" : "integer"
           }
         },
-        "required" : [ "autor", "choiceDishId", "comentarios", "curtidaPorMim", "curtidas", "dataRefeicao", "dishes", "editadaEm", "id", "modalidade", "notaOverall", "publicadaEm", "restaurante", "review", "reviewMarks", "seguindoAutor", "versao" ],
+        "required" : [ "autor", "choiceDishId", "comentarios", "curtidaPorMim", "curtidas", "dataRefeicao", "dishes", "editadaEm", "id", "modalidade", "notaOverall", "publicadaEm", "restaurante", "review", "reviewMarks", "salvaPorMim", "seguindoAutor", "versao" ],
         "type" : "object"
       },
       "OperacaoWebRequest" : {
@@ -902,6 +905,21 @@
           "itens" : {
             "items" : {
               "$ref" : "#/components/schemas/MealResponse"
+            },
+            "type" : "array"
+          },
+          "proximoCursor" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "itens", "proximoCursor" ],
+        "type" : "object"
+      },
+      "PaginaCursorRestauranteSalvoResponse" : {
+        "properties" : {
+          "itens" : {
+            "items" : {
+              "$ref" : "#/components/schemas/RestauranteSalvoResponse"
             },
             "type" : "array"
           },
@@ -1160,6 +1178,9 @@
             "format" : "int64",
             "type" : "integer"
           },
+          "salvoPorMim" : {
+            "type" : "boolean"
+          },
           "situacao" : {
             "enum" : [ "ATIVO", "PROVISORIO", "REJEITADO" ],
             "type" : "string"
@@ -1173,7 +1194,7 @@
             "type" : "integer"
           }
         },
-        "required" : [ "atribuicaoCatalogo", "atribuicaoGoogleMaps", "atribuicoes", "bairro", "categoria", "dadosExternosDisponiveis", "endereco", "googleMapsUri", "googlePlaceId", "id", "latitude", "longitude", "nome", "notaMedia", "origem", "overtureId", "quantidadeAvaliacoes", "situacao", "ultimaAvaliacaoEm", "versao" ],
+        "required" : [ "atribuicaoCatalogo", "atribuicaoGoogleMaps", "atribuicoes", "bairro", "categoria", "dadosExternosDisponiveis", "endereco", "googleMapsUri", "googlePlaceId", "id", "latitude", "longitude", "nome", "notaMedia", "origem", "overtureId", "quantidadeAvaliacoes", "salvoPorMim", "situacao", "ultimaAvaliacaoEm", "versao" ],
         "type" : "object"
       },
       "RestauranteResumo" : {
@@ -1226,6 +1247,33 @@
           }
         },
         "required" : [ "atribuicaoCatalogo", "bairro", "categoria", "endereco", "googlePlaceId", "id", "latitude", "longitude", "nome", "origem", "overtureId", "situacao", "versao" ],
+        "type" : "object"
+      },
+      "RestauranteSalvoResponse" : {
+        "properties" : {
+          "capa" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/FotoPublicaResponse"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "notaMedia" : {
+            "type" : [ "number", "null" ]
+          },
+          "quantidadeAvaliacoes" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "restaurante" : {
+            "$ref" : "#/components/schemas/RestauranteResumo"
+          },
+          "salvoEm" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "required" : [ "capa", "notaMedia", "quantidadeAvaliacoes", "restaurante", "salvoEm" ],
         "type" : "object"
       },
       "RestaurantesProximosRequest" : {
@@ -1790,6 +1838,76 @@
         "tags" : [ "autenticacao-web-controller" ]
       }
     },
+    "/api/eu/salvos/meals" : {
+      "get" : {
+        "operationId" : "meus_1",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "limite",
+          "required" : false,
+          "schema" : {
+            "default" : 20,
+            "format" : "int32",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaginaCursorMealResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "salvo-controller" ]
+      }
+    },
+    "/api/eu/salvos/restaurantes" : {
+      "get" : {
+        "operationId" : "meus",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "limite",
+          "required" : false,
+          "schema" : {
+            "default" : 20,
+            "format" : "int32",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaginaCursorRestauranteSalvoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "restaurante-salvo-controller" ]
+      }
+    },
     "/api/feed" : {
       "get" : {
         "operationId" : "listar_3",
@@ -2324,6 +2442,44 @@
           }
         },
         "tags" : [ "meal-controller" ]
+      }
+    },
+    "/api/meals/{id}/salvo" : {
+      "delete" : {
+        "operationId" : "tirar_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "salvo-controller" ]
+      },
+      "put" : {
+        "operationId" : "salvar_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "salvo-controller" ]
       }
     },
     "/api/moderacao/fotos" : {
@@ -2903,6 +3059,44 @@
           }
         },
         "tags" : [ "retorno-restaurante-controller" ]
+      }
+    },
+    "/api/restaurantes/{id}/salvo" : {
+      "delete" : {
+        "operationId" : "tirar",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "restaurante-salvo-controller" ]
+      },
+      "put" : {
+        "operationId" : "salvar",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "restaurante-salvo-controller" ]
       }
     },
     "/api/usuarios" : {
