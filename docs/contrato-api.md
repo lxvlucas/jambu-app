@@ -358,6 +358,21 @@ Até 500 itens por lista. `capa` é a capa própria **aprovada** ou `null`; com 
 `fotos` (no resumo) ou com as fotos dos itens. A capa aprovada é pública por `/api/fotos/{id}/conteudo` e
 `/miniatura`, como as demais.
 
+## Explorar regional
+
+| Rota | O que faz |
+|---|---|
+| `GET /api/explorar?lat=&lon=` | `{ regiao, emAlta: [card], restaurantesEmAlta: [{ restaurante, capa, notaMedia, quantidadeAvaliacoes }], pessoasParaSeguir: [{ id, username, nome, avatar, quantidadeMeals }] }` |
+
+- **Em alta:** posts publicados nos últimos 7 dias, ordenados por `2 × curtidas + comentários` da semana, depois o
+  mais novo; até 20. `restaurantesEmAlta`: os restaurantes desses posts, na mesma ordem, até 10.
+  `pessoasParaSeguir`: quem mais publicou na região, que eu ainda não sigo, sem mim; até 10.
+- **Região:** raio de 20 km em volta de `lat`/`lon` (localização aproximada do aparelho). Sem eles, o centro dos
+  restaurantes onde eu já publiquei. Sem região, ou sem nada em alta nela, vem o geral (`regiao: null`); se a
+  semana estiver vazia, o geral de sempre. `regiao` é "Bairro e arredores" (bairro mais próximo, até 2 km) ou `null`.
+- `lat`/`lon` vão juntos (só um → 400) e precisam ser números válidos (lat −90 a 90, lon −180 a 180; NaN → 400).
+  **A API não grava nem loga a localização**, e a resposta vai com `Cache-Control: no-store`.
+
 ## Editar e excluir
 
 Envie para `PUT` o estado completo dos Dishes, com `versao` recebida na consulta.
