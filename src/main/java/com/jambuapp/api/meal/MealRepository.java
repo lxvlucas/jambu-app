@@ -34,6 +34,20 @@ public interface MealRepository extends JpaRepository<Meal, UUID> {
             """, nativeQuery = true)
     List<UUID> buscarIdsFeed(UUID usuario, boolean seguindo, Instant instante, UUID ultimoId, Pageable pagina);
 
+    // Meus salvos (01/12): ordem de quando salvei, cursor (salva_em, meal_id); post excluído some.
+    @Query(value = """
+            select s.meal_id as "mealId", s.salva_em as "salvaEm" from meals_salvas s join meals m on m.id = s.meal_id
+            where s.usuario_id = :usuario and m.excluida_em is null
+              and (cast(:instante as timestamptz) is null or (s.salva_em, s.meal_id) < (:instante, :ultimoId))
+            order by s.salva_em desc, s.meal_id desc
+            """, nativeQuery = true)
+    List<Salva> buscarSalvas(UUID usuario, Instant instante, UUID ultimoId, Pageable pagina);
+
+    interface Salva {
+        UUID getMealId();
+        Instant getSalvaEm();
+    }
+
     @EntityGraph(attributePaths = {"autor", "restaurante", "dishes"})
     @Query("select m from Meal m where m.id in :ids and m.excluidaEm is null")
     List<Meal> buscarCompletas(Collection<UUID> ids);

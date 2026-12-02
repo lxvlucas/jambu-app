@@ -17,8 +17,11 @@ public class RestauranteService {
     private final CasamentoOvertureService casamento;
     private final CatalogoProperties config;
     private final BuscasSemResultadoService semResultado;
+    private final RestauranteSalvoService salvos;
     public RestauranteService(RestauranteLocalService local, ProvedorRestaurantes places, CotaPlacesService cota,
-            CasamentoOvertureService casamento, CatalogoProperties config, BuscasSemResultadoService semResultado) {
+            CasamentoOvertureService casamento, CatalogoProperties config, BuscasSemResultadoService semResultado,
+            RestauranteSalvoService salvos) {
+        this.salvos = salvos;
         this.casamento = casamento;
         this.config = config;
         this.semResultado = semResultado;
@@ -83,17 +86,25 @@ public class RestauranteService {
     public RestauranteResponse consultar(UUID id) {
         return resposta(local.consultar(id));
     }
+    /** Perfil do restaurante para quem lê (com salvoPorMim). */
+    public RestauranteResponse consultar(UUID id, UUID leitor) {
+        var dados = local.consultar(id);
+        return resposta(dados, salvos.salvoPor(leitor, id));
+    }
     public void exigirExistente(UUID id) { local.exigirExistente(id); }
     /** "Você está aqui?" nunca consulta o Google. */
     public RestaurantesProximosResponse proximos(double latitude, double longitude) {
         return local.proximos(latitude, longitude);
     }
     private RestauranteResponse resposta(RestauranteLocalService.DadosLocais dados) {
+        return resposta(dados, false);
+    }
+    private RestauranteResponse resposta(RestauranteLocalService.DadosLocais dados, boolean salvoPorMim) {
         var r = dados.restaurante();
         return new RestauranteResponse(r.id(), r.googlePlaceId(), r.nome(), r.bairro(), r.endereco(),
                 false, r.origem().name(), linkMaps(r), List.of(), null,
                 dados.notaMedia(), dados.quantidadeAvaliacoes(), r.situacao(), r.latitude(), r.longitude(),
-                r.categoria(), r.overtureId(), r.atribuicaoCatalogo(), r.versao(), dados.ultimaAvaliacaoEm());
+                r.categoria(), r.overtureId(), r.atribuicaoCatalogo(), r.versao(), dados.ultimaAvaliacaoEm(), salvoPorMim);
     }
     /** Maps URLs não exigem chave nem são cobradas; query_place_id prevalece sobre query. */
     static URI linkMaps(RestauranteResumo r) {
