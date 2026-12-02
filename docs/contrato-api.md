@@ -373,6 +373,18 @@ Até 500 itens por lista. `capa` é a capa própria **aprovada** ou `null`; com 
 - `lat`/`lon` vão juntos (só um → 400) e precisam ser números válidos (lat −90 a 90, lon −180 a 180; NaN → 400).
   **A API não grava nem loga a localização**, e a resposta vai com `Cache-Control: no-store`.
 
+## Busca do Explorar
+
+| Rota | O que faz |
+|---|---|
+| `GET /api/busca?q=` | `{ pratos: [card], restaurantes: [{ restaurante, capa, notaMedia, quantidadeAvaliacoes }], pessoas: [{ id, username, nome, avatar, quantidadeMeals }] }`, até 20 por grupo |
+
+- Mesma regra do `matchRank` do app: texto e termo sem acento e sem maiúsculas (pontuação vira espaço dos dois
+  lados); rank 0 começa com o termo, 1 alguma palavra começa, 2 aparece no meio. `@` no começo do termo é ignorado.
+- Desempate: pratos pelo post mais novo; restaurantes e pessoas pelo nome. `pratos` traz o card do post que tem o
+  prato (post excluído fica fora); restaurante rejeitado fica fora; pessoas casam por nome ou username.
+- Termo com menos de 2 letras/números → 400; mais de 100 caracteres → 400. Sem `tipo`: o filtro por aba é do app.
+
 ## Editar e excluir
 
 Envie para `PUT` o estado completo dos Dishes, com `versao` recebida na consulta.

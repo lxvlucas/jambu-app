@@ -85,6 +85,30 @@
         "required" : [ "avatar", "id", "nome", "username" ],
         "type" : "object"
       },
+      "BuscaResponse" : {
+        "properties" : {
+          "pessoas" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PessoaSugerida"
+            },
+            "type" : "array"
+          },
+          "pratos" : {
+            "items" : {
+              "$ref" : "#/components/schemas/MealResponse"
+            },
+            "type" : "array"
+          },
+          "restaurantes" : {
+            "items" : {
+              "$ref" : "#/components/schemas/RestauranteResumido"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "pessoas", "pratos", "restaurantes" ],
+        "type" : "object"
+      },
       "CadastroRequest" : {
         "properties" : {
           "email" : {
@@ -2077,6 +2101,33 @@
           }
         },
         "tags" : [ "autenticacao-web-controller" ]
+      }
+    },
+    "/api/busca" : {
+      "get" : {
+        "operationId" : "buscar_2",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "default" : "",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BuscaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "busca-controller" ]
       }
     },
     "/api/eu/listas" : {
