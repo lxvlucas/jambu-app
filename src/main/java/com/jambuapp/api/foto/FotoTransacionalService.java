@@ -19,19 +19,21 @@ public class FotoTransacionalService {
     private final FotoRepository fotos;
     private final FotoPerfilRepository fotosPerfil;
     private final FotoMealRepository fotosMeal;
+    private final FotoListaRepository fotosLista;
     private final TarefaModeracaoRepository tarefas;
     private final RegistroModeracaoRepository registros;
     private final FotoProperties config;
     private final Clock clock;
 
     public FotoTransacionalService(UsuarioRepository usuarios, FotoRepository fotos,
-            FotoPerfilRepository fotosPerfil, FotoMealRepository fotosMeal,
+            FotoPerfilRepository fotosPerfil, FotoMealRepository fotosMeal, FotoListaRepository fotosLista,
             TarefaModeracaoRepository tarefas, RegistroModeracaoRepository registros,
             FotoProperties config, Clock clock) {
         this.usuarios = usuarios;
         this.fotos = fotos;
         this.fotosPerfil = fotosPerfil;
         this.fotosMeal = fotosMeal;
+        this.fotosLista = fotosLista;
         this.tarefas = tarefas;
         this.registros = registros;
         this.config = config;
@@ -173,6 +175,45 @@ public class FotoTransacionalService {
                 imagem.largura(), imagem.altura(), imagem.principal().length, imagem.miniatura().length, agora));
         UUID tarefaId = iniciarModeracao(nova, agora);
         return new ResultadoPersistenciaUpload(FotoResponse.de(nova), tarefaId, List.copyOf(substituidas));
+    }
+
+    /** Antes de processar a imagem: lista inexistente → 404; de outra pessoa → 403 (contra IDOR). */
+    @Transactional(readOnly = true)
+    public void validarDonaDaLista(UUID autorId, UUID listaId) {
+        var dona = fotosLista.donaDaLista(listaId).orElseThrow(RegraNegocioException::inexistente);
+        if (!dona.equals(autorId)) throw RegraNegocioException.proibido();
+    }
+
+    /** Capa da lista: confere a dona de novo com a lista travada; a capa anterior é removida (arquivos após o commit). */
+    @Transactional
+    public ResultadoPersistenciaUpload registrarCapaLista(UUID autorId, UUID listaId, UUID fotoId, String chavePrincipal,
+            String chaveMiniatura, ProcessadorImagemFoto.ImagemProcessada imagem) {
+        var dona = fotosLista.travarDonaDaLista(listaId).orElseThrow(RegraNegocioException::inexistente);
+        if (!dona.equals(autorId)) throw RegraNegocioException.proibido();
+        var autor = usuarios.findById(autorId).orElseThrow(RegraNegocioException::inexistente);
+        Instant agora = agora();
+        List<FotoSubstituida> substituidas = new ArrayList<>();
+        fotosLista.findByListaAtivaId(listaId).ifPresent(anterior -> {
+            cancelarTarefasAtivas(anterior.getId(), agora);
+            anterior.remover(agora);
+            fotosLista.saveAndFlush(anterior);
+            substituidas.add(new FotoSubstituida(anterior.getId(), anterior.getChaveArquivo(), anterior.getChaveMiniatura()));
+        });
+        var nova = fotosLista.saveAndFlush(new FotoLista(
+                fotoId, autor, listaId, chavePrincipal, chaveMiniatura, imagem.hashConteudo(),
+                imagem.largura(), imagem.altura(), imagem.principal().length, imagem.miniatura().length, agora));
+        UUID tarefaId = iniciarModeracao(nova, agora);
+        return new ResultadoPersistenciaUpload(FotoResponse.de(nova), tarefaId, List.copyOf(substituidas));
+    }
+
+    /** Capa aprovada de cada lista, numa consulta; sem capa (ou pendente/reprovada) fica fora do mapa. */
+    @Transactional(readOnly = true)
+    public Map<UUID, FotoPublicaResponse> capasDeListas(Collection<UUID> listaIds) {
+        if (listaIds.isEmpty()) return Map.of();
+        Map<UUID, FotoPublicaResponse> mapa = new HashMap<>();
+        for (var foto : fotosLista.findByListaAtivaIdInAndStatus(listaIds, StatusModeracaoFoto.APROVADA))
+            mapa.put(foto.getListaAtivaId(), FotoPublicaResponse.de(foto));
+        return mapa;
     }
 
     @Transactional(readOnly = true)

@@ -19,7 +19,11 @@ public record FotoModeracaoAdminResponse(
         List<HistoricoModeracaoItem> historico) {
 
     public static FotoModeracaoAdminResponse de(Foto foto, List<RegistroModeracao> registros) {
-        String tipo = (foto instanceof FotoPerfil) ? "PERFIL" : "DISH";
+        String tipo = switch (foto) {
+            case FotoPerfil ignored -> "PERFIL";
+            case FotoLista ignored -> "LISTA";
+            default -> "DISH";
+        };
         return new FotoModeracaoAdminResponse(
                 foto.getId(),
                 foto.getAutor().getId(),

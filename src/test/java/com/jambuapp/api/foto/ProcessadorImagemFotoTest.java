@@ -119,6 +119,28 @@ class ProcessadorImagemFotoTest {
     }
 
     @Test
+    void capaQuadradaDaListaAceitaSo1por1DeNoMinimo600EReduzA1080() throws Exception {
+        // Capa da lista (01/12): 1:1, mínimo 600 × 600, máximo 1080 × 1080, miniatura 360 × 360.
+        var media = processador.processarQuadrada(gerarJpeg(800, 800, Color.ORANGE));
+        assertThat(media.largura()).isEqualTo(800);
+        assertThat(media.altura()).isEqualTo(800);
+
+        var grande = processador.processarQuadrada(gerarJpeg(1500, 1500, Color.GREEN));
+        assertThat(grande.largura()).isEqualTo(1080);
+        assertThat(grande.altura()).isEqualTo(1080);
+        BufferedImage miniatura = ImageIO.read(new ByteArrayInputStream(grande.miniatura()));
+        assertThat(miniatura.getWidth()).isEqualTo(360);
+        assertThat(miniatura.getHeight()).isEqualTo(360);
+
+        assertThatThrownBy(() -> processador.processarQuadrada(gerarJpeg(600, 800, Color.BLUE)))
+                .isInstanceOf(RegraNegocioException.class)
+                .hasMessageContaining("1:1");
+        assertThatThrownBy(() -> processador.processarQuadrada(gerarJpeg(500, 500, Color.BLUE)))
+                .isInstanceOf(RegraNegocioException.class)
+                .hasMessageContaining("600 × 600");
+    }
+
+    @Test
     void compoeTransparenciaPngSobreFundoBranco() throws Exception {
         BufferedImage transparente = new BufferedImage(600, 800, BufferedImage.TYPE_INT_ARGB);
         ByteArrayOutputStream baos = new ByteArrayOutputStream();

@@ -23,6 +23,10 @@ public class ProcessadorImagemFoto {
     public static final int ALTURA_MAXIMA = 1440;
     public static final int LARGURA_MINIATURA = 360;
     public static final int ALTURA_MINIATURA = 480;
+    /** Post e perfil: 3:4 vertical. Capa da lista (01/12): 1:1. */
+    static final Formato RETRATO = new Formato(3, 4, LARGURA_MINIMA, ALTURA_MINIMA, LARGURA_MAXIMA, ALTURA_MAXIMA,
+            LARGURA_MINIATURA, ALTURA_MINIATURA, "3:4 vertical");
+    static final Formato QUADRADA = new Formato(1, 1, 600, 600, 1080, 1080, 360, 360, "1:1");
     private static final float[] QUALIDADES_PRINCIPAL = {0.85f, 0.80f, 0.75f, 0.70f};
     private static final float[] QUALIDADES_MINIATURA = {0.80f, 0.75f, 0.70f};
 
@@ -36,7 +40,15 @@ public class ProcessadorImagemFoto {
         return processar(entrada, config.tetoPrincipalBytes(), config.tetoMiniaturaBytes());
     }
 
+    public ImagemProcessada processarQuadrada(byte[] entrada) {
+        return processar(entrada, QUADRADA, config.tetoPrincipalBytes(), config.tetoMiniaturaBytes());
+    }
+
     public ImagemProcessada processar(byte[] entrada, int tetoPrincipalBytes, int tetoMiniaturaBytes) {
+        return processar(entrada, RETRATO, tetoPrincipalBytes, tetoMiniaturaBytes);
+    }
+
+    private ImagemProcessada processar(byte[] entrada, Formato formatoAlvo, int tetoPrincipalBytes, int tetoMiniaturaBytes) {
         if (entrada == null || entrada.length == 0)
             throw RegraNegocioException.invalido("Envie um arquivo de imagem JPEG ou PNG válido.");
         if (entrada.length > LIMITE_UPLOAD_BYTES)
@@ -46,22 +58,20 @@ public class ProcessadorImagemFoto {
         if ("png".equals(formato)) validarEstruturaPngSemAnimacao(entrada);
 
         int orientacao = "jpeg".equals(formato) ? extrairOrientacaoExif(entrada) : 1;
-        BufferedImage decodificada = decodificarComLimites(entrada, formato, orientacao);
+        BufferedImage decodificada = decodificarComLimites(entrada, formato, orientacao, formatoAlvo);
         BufferedImage orientada = normalizarOrientacaoESrgb(decodificada, orientacao);
 
         int larguraOriginal = orientada.getWidth();
         int alturaOriginal = orientada.getHeight();
-        if (larguraOriginal < LARGURA_MINIMA || alturaOriginal < ALTURA_MINIMA)
-            throw RegraNegocioException.invalido("A foto deve ter resolução mínima de 600 × 800 px após recorte 3:4.");
-        if ((long) larguraOriginal * 4L != (long) alturaOriginal * 3L)
-            throw RegraNegocioException.invalido("A foto deve estar na proporção 3:4 vertical.");
+        formatoAlvo.validarResolucao(larguraOriginal, alturaOriginal);
+        formatoAlvo.validarProporcao(larguraOriginal, alturaOriginal);
 
-        int larguraAlvo = larguraOriginal > LARGURA_MAXIMA ? LARGURA_MAXIMA : larguraOriginal;
-        int alturaAlvo = alturaOriginal > ALTURA_MAXIMA ? ALTURA_MAXIMA : alturaOriginal;
+        int larguraAlvo = Math.min(larguraOriginal, formatoAlvo.larguraMaxima());
+        int alturaAlvo = Math.min(alturaOriginal, formatoAlvo.alturaMaxima());
         BufferedImage imagemPrincipal = (larguraAlvo == larguraOriginal && alturaAlvo == alturaOriginal)
                 ? orientada
                 : redimensionar(orientada, larguraAlvo, alturaAlvo);
-        BufferedImage imagemMiniatura = redimensionar(imagemPrincipal, LARGURA_MINIATURA, ALTURA_MINIATURA);
+        BufferedImage imagemMiniatura = redimensionar(imagemPrincipal, formatoAlvo.larguraMiniatura(), formatoAlvo.alturaMiniatura());
 
         byte[] bytesPrincipal = compactarJpeg(imagemPrincipal, QUALIDADES_PRINCIPAL, tetoPrincipalBytes,
                 "Não foi possível compactar a foto dentro do limite de 1 MiB.");
@@ -106,7 +116,7 @@ public class ProcessadorImagemFoto {
             throw RegraNegocioException.invalido("Arquivo PNG inválido.");
     }
 
-    private static BufferedImage decodificarComLimites(byte[] entrada, String formato, int orientacao) {
+    private static BufferedImage decodificarComLimites(byte[] entrada, String formato, int orientacao, Formato formatoAlvo) {
         Iterator<ImageReader> leitores = ImageIO.getImageReadersByFormatName(formato);
         if (!leitores.hasNext())
             throw new IllegalStateException("Leitor de imagem não disponível para " + formato);
@@ -130,10 +140,8 @@ public class ProcessadorImagemFoto {
 
             int larguraVisual = orientacao >= 5 ? alturaBruta : larguraBruta;
             int alturaVisual = orientacao >= 5 ? larguraBruta : alturaBruta;
-            if ((long) larguraVisual * 4L != (long) alturaVisual * 3L)
-                throw RegraNegocioException.invalido("A foto deve estar na proporção 3:4 vertical.");
-            if (larguraVisual < LARGURA_MINIMA || alturaVisual < ALTURA_MINIMA)
-                throw RegraNegocioException.invalido("A foto deve ter resolução mínima de 600 × 800 px após recorte 3:4.");
+            formatoAlvo.validarProporcao(larguraVisual, alturaVisual);
+            formatoAlvo.validarResolucao(larguraVisual, alturaVisual);
 
             BufferedImage imagem;
             try {
@@ -309,6 +317,20 @@ public class ProcessadorImagemFoto {
     private static int lerIntBE(byte[] b, int offset) {
         return ((b[offset] & 0xFF) << 24) | ((b[offset + 1] & 0xFF) << 16)
                 | ((b[offset + 2] & 0xFF) << 8) | (b[offset + 3] & 0xFF);
+    }
+
+    /** Proporção exata (largura:altura), limites em px e miniatura de um tipo de foto. */
+    record Formato(int proporcaoLargura, int proporcaoAltura, int larguraMinima, int alturaMinima, int larguraMaxima,
+            int alturaMaxima, int larguraMiniatura, int alturaMiniatura, String nome) {
+        void validarProporcao(int largura, int altura) {
+            if ((long) largura * proporcaoAltura != (long) altura * proporcaoLargura)
+                throw RegraNegocioException.invalido("A foto deve estar na proporção " + nome + ".");
+        }
+        void validarResolucao(int largura, int altura) {
+            if (largura < larguraMinima || altura < alturaMinima)
+                throw RegraNegocioException.invalido("A foto deve ter resolução mínima de " + larguraMinima + " × "
+                        + alturaMinima + " px após recorte " + proporcaoLargura + ":" + proporcaoAltura + ".");
+        }
     }
 
     public record ImagemProcessada(byte[] principal, byte[] miniatura, String hashConteudo, int largura, int altura) {}

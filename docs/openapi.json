@@ -745,6 +745,13 @@
       },
       "ListaResponse" : {
         "properties" : {
+          "capa" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/FotoPublicaResponse"
+            }, {
+              "type" : "null"
+            } ]
+          },
           "descricao" : {
             "type" : "string"
           },
@@ -777,11 +784,18 @@
             "type" : "string"
           }
         },
-        "required" : [ "descricao", "dono", "id", "meals", "minha", "restaurantes", "salvaPorMim", "titulo" ],
+        "required" : [ "capa", "descricao", "dono", "id", "meals", "minha", "restaurantes", "salvaPorMim", "titulo" ],
         "type" : "object"
       },
       "ListaResumoResponse" : {
         "properties" : {
+          "capa" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/FotoPublicaResponse"
+            }, {
+              "type" : "null"
+            } ]
+          },
           "descricao" : {
             "type" : "string"
           },
@@ -813,7 +827,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "descricao", "dono", "fotos", "id", "minha", "quantidadeMeals", "quantidadeRestaurantes", "titulo" ],
+        "required" : [ "capa", "descricao", "dono", "fotos", "id", "minha", "quantidadeMeals", "quantidadeRestaurantes", "titulo" ],
         "type" : "object"
       },
       "LoginRequest" : {
@@ -2469,6 +2483,49 @@
           }
         },
         "tags" : [ "lista-controller" ]
+      }
+    },
+    "/api/listas/{listaId}/capa" : {
+      "post" : {
+        "operationId" : "enviarCapaLista",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "listaId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "properties" : {
+                  "arquivo" : {
+                    "format" : "binary",
+                    "type" : "string"
+                  }
+                },
+                "required" : [ "arquivo" ],
+                "type" : "object"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FotoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "foto-controller" ]
       }
     },
     "/api/meals" : {
