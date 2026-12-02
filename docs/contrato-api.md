@@ -364,12 +364,12 @@ Até 500 itens por lista. `capa` é a capa própria **aprovada** ou `null`; com 
 |---|---|
 | `GET /api/explorar?lat=&lon=` | `{ regiao, emAlta: [card], restaurantesEmAlta: [{ restaurante, capa, notaMedia, quantidadeAvaliacoes }], pessoasParaSeguir: [{ id, username, nome, avatar, quantidadeMeals }] }` |
 
-- **Em alta:** posts publicados nos últimos 7 dias, ordenados por `2 × curtidas + comentários` da semana, depois o
-  mais novo; até 20. `restaurantesEmAlta`: os restaurantes desses posts, na mesma ordem, até 10.
+- **Em alta** (como o `trending` do app): primeiro os posts dos últimos 7 dias, depois os mais antigos para completar
+  até 20; em cada grupo, por `2 × curtidas + comentários`, depois o mais novo. `restaurantesEmAlta`: os restaurantes desses posts, na mesma ordem, até 10.
   `pessoasParaSeguir`: quem mais publicou na região, que eu ainda não sigo, sem mim; até 10.
 - **Região:** raio de 20 km em volta de `lat`/`lon` (localização aproximada do aparelho). Sem eles, o centro dos
-  restaurantes onde eu já publiquei. Sem região, ou sem nada em alta nela, vem o geral (`regiao: null`); se a
-  semana estiver vazia, o geral de sempre. `regiao` é "Bairro e arredores" (bairro mais próximo, até 2 km) ou `null`.
+  restaurantes onde eu já publiquei. Sem região, ou sem nenhum post nela, vem o geral (`regiao: null`).
+  `regiao` é "Bairro e arredores" (bairro mais próximo, até 2 km) ou `null`.
 - `lat`/`lon` vão juntos (só um → 400) e precisam ser números válidos (lat −90 a 90, lon −180 a 180; NaN → 400).
   **A API não grava nem loga a localização**, e a resposta vai com `Cache-Control: no-store`.
 

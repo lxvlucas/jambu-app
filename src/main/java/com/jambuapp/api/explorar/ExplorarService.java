@@ -3,7 +3,6 @@ package com.jambuapp.api.explorar;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.*;
 import com.jambuapp.api.comum.RegraNegocioException;
 import com.jambuapp.api.foto.FotoTransacionalService;
@@ -15,9 +14,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Explorar (01/12). "Em alta": posts dos últimos 7 dias, por 2 × curtidas + comentários na semana, desempate pelo
- * mais novo. Região: raio de 20 km em volta da localização do aparelho ou, sem ela, do centro dos restaurantes onde
- * a pessoa já publicou. Sem região (ou nada em alta nela), o geral; sem nada na semana, o geral de sempre.
+ * Explorar (01/12). "Em alta", como o `trending` do app: primeiro os posts dos últimos 7 dias, depois os mais antigos
+ * para completar até 20; em cada grupo, por 2 × curtidas + comentários e desempate pelo mais novo. (Num post da
+ * semana, contar tudo dá o mesmo que contar só a semana: ninguém curte antes de o post existir.) Região: raio de
+ * 20 km em volta da localização do aparelho ou, sem ela, do centro dos restaurantes onde a pessoa já publicou. Sem
+ * região, ou sem nenhum post nela, o geral.
  */
 @Service
 @Transactional(readOnly = true)
@@ -52,7 +53,6 @@ public class ExplorarService {
         if (emAlta.isEmpty()) {
             centro = null;
             emAlta = emAlta(null, semana);
-            if (emAlta.isEmpty()) emAlta = emAlta(null, Timestamp.from(Instant.EPOCH));
         }
         var cards = consultas.cardsDe(leitor, emAlta);
         var restaurantes = cards.stream().map(c -> c.restaurante().id()).distinct().limit(LIMITE_RESTAURANTES).toList();
@@ -79,16 +79,16 @@ public class ExplorarService {
         }, leitor);
     }
 
-    private List<UUID> emAlta(@Nullable Ponto centro, Timestamp desde) {
+    private List<UUID> emAlta(@Nullable Ponto centro, Timestamp semana) {
         return jdbc.queryForList("""
                 select m.id from meals m join restaurantes r on r.id = m.restaurante_id
-                where m.excluida_em is null and m.publicada_em >= ? and %s
-                order by 2 * (select count(*) from curtidas c where c.meal_id = m.id and c.criada_em >= ?)
-                         + (select count(*) from comentarios k where k.meal_id = m.id and k.excluido_em is null
-                            and k.criado_em >= ?) desc,
+                where m.excluida_em is null and %s
+                order by (m.publicada_em >= ?) desc,
+                         2 * (select count(*) from curtidas c where c.meal_id = m.id)
+                         + (select count(*) from comentarios k where k.meal_id = m.id and k.excluido_em is null) desc,
                          m.publicada_em desc, m.id desc
                 limit ?
-                """.formatted(NA_REGIAO), UUID.class, parametros(List.of(desde), centro, List.of(desde, desde, LIMITE_POSTS)));
+                """.formatted(NA_REGIAO), UUID.class, parametros(List.of(), centro, List.of(semana, LIMITE_POSTS)));
     }
 
     private List<PessoaSugerida> pessoas(UUID leitor, @Nullable Ponto centro) {
