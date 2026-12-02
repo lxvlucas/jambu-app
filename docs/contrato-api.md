@@ -347,13 +347,16 @@ Cada pessoa só vê os próprios salvos (a rota usa o usuário do token, nunca u
 | Rota | Efeito |
 |---|---|
 | `POST /api/listas` + `Idempotency-Key` | Cria a lista `{ titulo (1–40), descricao? (≤ 150), mealIds?, restauranteIds? }` → 201. Mesma chave e mesmo conteúdo devolvem a mesma lista; outro conteúdo com a mesma chave → 409 |
-| `GET /api/listas/{id}` | `{ id, titulo, descricao, dono, minha, salvaPorMim, meals: [card], restaurantes: [{ restaurante, capa, notaMedia, quantidadeAvaliacoes }] }` |
+| `GET /api/listas/{id}` | `{ id, titulo, descricao, dono, minha, salvaPorMim, capa, meals: [card], restaurantes: [{ restaurante, capa, notaMedia, quantidadeAvaliacoes }] }` |
 | `POST /api/listas/{id}/itens` | Só o dono (outra pessoa → 403): põe `mealIds`/`restauranteIds` no fim; os que já estão são ignorados. Devolve a lista |
 | `PUT`/`DELETE /api/listas/{id}/salva` | Salvar/tirar a lista de outra pessoa (idempotente). A própria lista → 400 "A lista já é sua." |
-| `GET /api/eu/listas?pagina=&limite=` | Minhas listas e as que salvei: `{ id, titulo, descricao, dono, minha, quantidadeMeals, quantidadeRestaurantes, fotos }` (até 4 fotos aprovadas dos primeiros itens, para a capa em grade) |
+| `GET /api/eu/listas?pagina=&limite=` | Minhas listas e as que salvei: `{ id, titulo, descricao, dono, minha, capa, quantidadeMeals, quantidadeRestaurantes, fotos }` (até 4 fotos aprovadas dos primeiros itens, para a capa em grade) |
+| `POST /api/listas/{id}/capa` (multipart `arquivo`) | Capa própria (V25): foto **1:1**, mín. 600 × 600 (reduzida a até 1080 × 1080). Só a dona (outra pessoa → 403; lista inexistente → 404; outra proporção → 400). A nova capa tira a anterior. Devolve a foto (201) e passa pela mesma moderação |
 
 As listas são públicas pelo id, como o post. Post excluído some da lista e das contagens; item inexistente no pedido → 400.
-Até 500 itens por lista. A capa própria (foto 1:1 da galeria) chega no próximo PR.
+Até 500 itens por lista. `capa` é a capa própria **aprovada** ou `null`; com `null`, o app monta a capa em grade com
+`fotos` (no resumo) ou com as fotos dos itens. A capa aprovada é pública por `/api/fotos/{id}/conteudo` e
+`/miniatura`, como as demais.
 
 ## Editar e excluir
 

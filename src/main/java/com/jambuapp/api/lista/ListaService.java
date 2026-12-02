@@ -84,7 +84,7 @@ public class ListaService {
                 "select exists(select 1 from listas_salvas where usuario_id = ? and lista_id = ?)", Boolean.class, leitor, id));
         return new ListaResponse(id, lista.titulo(), lista.descricao(),
                 new UsuarioResumoResponse(lista.dono(), lista.username(), lista.nome()), lista.dono().equals(leitor), salva,
-                consultas.cardsDe(leitor, mealIds), resumos.montar(restauranteIds));
+                fotos.capasDeListas(List.of(id)).get(id), consultas.cardsDe(leitor, mealIds), resumos.montar(restauranteIds));
     }
 
     /** Põe os itens no fim; os que já estão na lista são ignorados. Só o dono (403 para outra pessoa). */
@@ -143,10 +143,12 @@ public class ListaService {
         Long total = jdbc.queryForObject("""
                 select count(*) from listas l left join listas_salvas s on s.lista_id = l.id and s.usuario_id = ?
                 where l.dono_id = ? or s.usuario_id is not null""", Long.class, usuarioId, usuarioId);
-        var capas = fotosDosItens(linhas.stream().map(Linha::id).toList());
+        var listaIds = linhas.stream().map(Linha::id).toList();
+        var fotosDaGrade = fotosDosItens(listaIds);
+        var capas = fotos.capasDeListas(listaIds);
         var itens = linhas.stream().map(l -> new ListaResumoResponse(l.id(), l.titulo(), l.descricao(),
-                new UsuarioResumoResponse(l.dono(), l.username(), l.nome()), l.minha(), l.meals(), l.restaurantes(),
-                capas.getOrDefault(l.id(), List.of()))).toList();
+                new UsuarioResumoResponse(l.dono(), l.username(), l.nome()), l.minha(), capas.get(l.id()), l.meals(),
+                l.restaurantes(), fotosDaGrade.getOrDefault(l.id(), List.of()))).toList();
         return new PaginaResponse<>(itens, pagina, total == null ? 0 : total);
     }
 

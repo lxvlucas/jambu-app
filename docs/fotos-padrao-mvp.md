@@ -12,6 +12,7 @@ processamento, armazenamento e moderação foram implementados nas tarefas 10 e 
 | Imagem principal | Até 1080 × 1440 px; reduzir imagens maiores e não ampliar menores |
 | Resolução mínima após recorte | 600 × 800 px |
 | Miniatura | 360 × 480 px, derivada da mesma imagem normalizada |
+| Capa da lista (V25, 01/12) | 1:1; mínimo 600 × 600, máximo 1080 × 1080, miniatura 360 × 360; mesma normalização e moderação |
 | Entrada do MVP | JPEG ou PNG estáticos, validados pelo conteúdo e decodificação |
 | Limite de upload | 8 MiB por arquivo (8.388.608 bytes) |
 | Limite de decodificação | 20 megapixels e até 8192 px por lado, conferidos antes de alocar a imagem completa |

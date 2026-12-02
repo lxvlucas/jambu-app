@@ -28,6 +28,16 @@ public class FotoController {
                 .body(resposta);
     }
 
+    /** Capa própria da lista (01/12): foto 1:1; só a dona (403 para outra pessoa). */
+    @PostMapping(value = "/api/listas/{listaId}/capa", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<FotoResponse> enviarCapaLista(@AuthenticationPrincipal UsuarioAutenticado principal,
+            @PathVariable UUID listaId, @RequestParam("arquivo") MultipartFile arquivo) {
+        var resposta = fotos.enviarCapaLista(principal.usuarioId(), listaId, arquivo);
+        return ResponseEntity.created(URI.create("/api/fotos/" + resposta.id()))
+                .cacheControl(CacheControl.noStore())
+                .body(resposta);
+    }
+
     /** T16: foto do post, enviada quando a pessoa toca em Publicar; vai na Meal pelo `id` em `fotoIds`. */
     @PostMapping(value = "/api/fotos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<FotoResponse> enviarSolta(@AuthenticationPrincipal UsuarioAutenticado principal,

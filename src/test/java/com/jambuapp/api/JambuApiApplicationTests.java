@@ -941,6 +941,46 @@ class JambuApiApplicationTests {
     }
 
     @Test
+    void capaQuadradaDaListaSoPelaDonaSubstituiAAnteriorEEPublica() throws Exception {
+        // Capa própria da lista (01/12): foto 1:1, mesma moderação; só a dona troca; a nova tira a anterior.
+        var dona = conta();
+        var outra = conta();
+        String token = auth.login(new LoginRequest(dona.username(), SENHA)).token();
+        String tokenOutra = auth.login(new LoginRequest(outra.username(), SENHA)).token();
+        var criada = json.readTree(http("POST", "/api/listas", token, json.writeValueAsString(Map.of("titulo", "Com capa")), "capa-propria").body());
+        String id = criada.path("id").asString();
+        assertThat(criada.path("capa").isNull()).isTrue();
+        String rota = "/api/listas/" + id + "/capa";
+        byte[] quadrada = gerarJpegTeste(800, 800, Color.ORANGE);
+        assertThat(httpMultipart(rota, tokenOutra, quadrada).statusCode()).isEqualTo(403);
+        assertThat(httpMultipart("/api/listas/" + UUID.randomUUID() + "/capa", token, quadrada).statusCode()).isEqualTo(404);
+        assertThat(httpMultipart(rota, token, JPEG_TESTE).statusCode()).isEqualTo(400);
+        assertThat(httpMultipart(rota, token, gerarJpegTeste(500, 500, Color.ORANGE)).statusCode()).isEqualTo(400);
+
+        var primeira = httpMultipart(rota, token, quadrada);
+        assertThat(primeira.statusCode()).isEqualTo(201);
+        UUID primeiraId = UUID.fromString(json.readTree(primeira.body()).path("id").asString());
+        var segunda = httpMultipart(rota, token, gerarJpegTeste(1200, 1200, Color.GREEN));
+        assertThat(segunda.statusCode()).isEqualTo(201);
+        UUID segundaId = UUID.fromString(json.readTree(segunda.body()).path("id").asString());
+        processarFilaAte(segundaId);
+
+        var capa = json.readTree(http("GET", "/api/listas/" + id, tokenOutra, null, null).body()).path("capa");
+        assertThat(capa.path("id").asString()).isEqualTo(segundaId.toString());
+        assertThat(capa.path("largura").asInt()).isEqualTo(1080);
+        assertThat(capa.path("altura").asInt()).isEqualTo(1080);
+        var linha = json.readTree(http("GET", "/api/eu/listas", token, null, null).body()).path("itens").get(0);
+        assertThat(linha.path("capa").path("id").asString()).isEqualTo(segundaId.toString());
+        // Aprovada é pública (o <Image> carrega sem token); a anterior saiu.
+        var miniatura = httpBytes("/api/fotos/" + segundaId + "/miniatura", null);
+        assertThat(miniatura.statusCode()).isEqualTo(200);
+        var imagem = ImageIO.read(new java.io.ByteArrayInputStream(miniatura.body()));
+        assertThat(imagem.getWidth()).isEqualTo(360);
+        assertThat(imagem.getHeight()).isEqualTo(360);
+        assertThat(httpBytes("/api/fotos/" + primeiraId + "/conteudo", null).statusCode()).isEqualTo(404);
+    }
+
+    @Test
     void dataDaRefeicaoNoFuturoERecusadaNaPublicacaoENaEdicao() {
         // AGORA = 19/10/2026 12:00 em São Luís.
         UUID autor = conta().id();

@@ -45,6 +45,31 @@ public class FotoService {
         return resultado.resposta();
     }
 
+    /** Capa própria da lista (01/12): foto 1:1, só da dona; a nova substitui a anterior. */
+    public FotoResponse enviarCapaLista(UUID autorId, UUID listaId, MultipartFile arquivo) {
+        return enviarCapaListaBytes(autorId, listaId, lerBytes(arquivo));
+    }
+
+    public FotoResponse enviarCapaListaBytes(UUID autorId, UUID listaId, byte[] bytes) {
+        transacional.validarDonaDaLista(autorId, listaId);
+        var imagem = processador.processarQuadrada(bytes);
+        UUID fotoId = UUID.randomUUID();
+        String chavePrincipal = chavePrincipal(fotoId);
+        String chaveMiniatura = chaveMiniatura(fotoId);
+
+        gravarComRollbackEmFalha(chavePrincipal, imagem.principal(), chaveMiniatura, imagem.miniatura());
+        FotoTransacionalService.ResultadoPersistenciaUpload resultado;
+        try {
+            resultado = transacional.registrarCapaLista(autorId, listaId, fotoId, chavePrincipal, chaveMiniatura, imagem);
+        } catch (RuntimeException ex) {
+            apagarSilenciosamente(chavePrincipal);
+            apagarSilenciosamente(chaveMiniatura);
+            throw ex;
+        }
+        limparSubstituidas(resultado.substituidas());
+        return resultado.resposta();
+    }
+
     public FotoResponse enviarSolta(UUID autorId, MultipartFile arquivo) {
         return enviarSoltaBytes(autorId, lerBytes(arquivo));
     }
