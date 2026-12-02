@@ -32,6 +32,12 @@ public class ConsultaMealService {
         return pagina(usuario, cursor, limite, (posicao, pagina) -> meals.buscarIdsFeed(usuario, aba == AbaFeed.SEGUINDO,
                 posicao.instante(), posicao.id(), pagina));
     }
+    /** Cards destes posts, na ordem dada (para listas); post excluído ou inexistente fica de fora. */
+    public List<MealResponse> cardsDe(UUID leitor, List<UUID> mealIds) {
+        if (mealIds.isEmpty()) return List.of();
+        var porId = meals.buscarCompletas(mealIds).stream().collect(Collectors.toMap(Meal::getId, Function.identity()));
+        return cards.montar(leitor, mealIds.stream().filter(porId::containsKey).map(porId::get).toList());
+    }
     /** Meus posts salvos, do salvo mais recente para o mais antigo (o cursor é a data em que salvei). */
     public PaginaCursor<MealResponse> salvas(UUID leitor, String cursor, int limite) {
         Paginacao.limite(limite);

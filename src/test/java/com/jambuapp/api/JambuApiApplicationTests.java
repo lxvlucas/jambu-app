@@ -833,6 +833,114 @@ class JambuApiApplicationTests {
     }
 
     @Test
+    void criarListaComPostsERestaurantesEVerComoDonoEComoOutraPessoa() throws Exception {
+        // Eatlist (01/12): título até 40, descrição até 150; itens na ordem; lista pública pelo id; criação idempotente.
+        var dona = conta();
+        var leitor = conta();
+        String token = auth.login(new LoginRequest(dona.username(), SENHA)).token();
+        String tokenLeitor = auth.login(new LoginRequest(leitor.username(), SENHA)).token();
+        var primeiro = publicar(dona.id(), "4");
+        var segundo = publicar(leitor.id(), "5");
+        var corpo = Map.of("titulo", "  Para levar visita  ", "descricao", "Os melhores de São Luís",
+                "mealIds", List.of(segundo.id(), primeiro.id()), "restauranteIds", List.of(restaurante));
+        var criada = http("POST", "/api/listas", token, json.writeValueAsString(corpo), "lista-1");
+        assertThat(criada.statusCode()).isEqualTo(201);
+        var lista = json.readTree(criada.body());
+        String id = lista.path("id").asString();
+        assertThat(lista.path("titulo").asString()).isEqualTo("Para levar visita");
+        assertThat(lista.path("minha").asBoolean()).isTrue();
+        assertThat(lista.path("dono").path("id").asString()).isEqualTo(dona.id().toString());
+        assertThat(texto(lista.path("meals"), "id")).containsExactly(segundo.id().toString(), primeiro.id().toString());
+        assertThat(lista.path("restaurantes").get(0).path("restaurante").path("id").asString()).isEqualTo(restaurante.toString());
+        assertThat(lista.path("restaurantes").get(0).path("quantidadeAvaliacoes").asLong()).isEqualTo(2);
+        // Repetir com a mesma chave devolve a mesma lista; outro conteúdo com a mesma chave é conflito.
+        assertThat(json.readTree(http("POST", "/api/listas", token, json.writeValueAsString(corpo), "lista-1").body()).path("id").asString()).isEqualTo(id);
+        assertThat(http("POST", "/api/listas", token, json.writeValueAsString(Map.of("titulo", "Outra")), "lista-1").statusCode()).isEqualTo(409);
+        // Outra pessoa vê a lista, mas não é dela.
+        var vista = json.readTree(http("GET", "/api/listas/" + id, tokenLeitor, null, null).body());
+        assertThat(vista.path("minha").asBoolean()).isFalse();
+        assertThat(vista.path("meals").size()).isEqualTo(2);
+        assertThat(http("GET", "/api/listas/" + UUID.randomUUID(), tokenLeitor, null, null).statusCode()).isEqualTo(404);
+        // Validação.
+        assertThat(http("POST", "/api/listas", token, json.writeValueAsString(Map.of("titulo", "   ")), "lista-2").statusCode()).isEqualTo(400);
+        assertThat(http("POST", "/api/listas", token, json.writeValueAsString(Map.of("titulo", "x".repeat(41))), "lista-3").statusCode()).isEqualTo(400);
+        assertThat(http("POST", "/api/listas", token, json.writeValueAsString(Map.of("titulo", "Ok", "descricao", "d".repeat(151))), "lista-4").statusCode()).isEqualTo(400);
+        assertThat(http("POST", "/api/listas", token, json.writeValueAsString(Map.of("titulo", "Ok", "mealIds", List.of(UUID.randomUUID()))), "lista-5").statusCode()).isEqualTo(400);
+    }
+
+    @Test
+    void soADonaAdicionaItensRepetidosSaoIgnoradosEPostExcluidoSome() throws Exception {
+        var dona = conta();
+        var outra = conta();
+        String token = auth.login(new LoginRequest(dona.username(), SENHA)).token();
+        String tokenOutra = auth.login(new LoginRequest(outra.username(), SENHA)).token();
+        var a = publicar(dona.id(), "4");
+        var b = publicar(dona.id(), "3");
+        String id = json.readTree(http("POST", "/api/listas", token, json.writeValueAsString(Map.of("titulo", "Minha", "mealIds", List.of(a.id()))), "itens-1").body()).path("id").asString();
+        var itens = json.writeValueAsString(Map.of("mealIds", List.of(a.id(), b.id()), "restauranteIds", List.of(restaurante)));
+        // Lista de outra pessoa: 403 (checagem de posse no servidor, contra IDOR).
+        assertThat(http("POST", "/api/listas/" + id + "/itens", tokenOutra, itens, null).statusCode()).isEqualTo(403);
+        assertThat(http("POST", "/api/listas/" + UUID.randomUUID() + "/itens", token, itens, null).statusCode()).isEqualTo(404);
+        var atualizada = http("POST", "/api/listas/" + id + "/itens", token, itens, null);
+        assertThat(atualizada.statusCode()).isEqualTo(200);
+        assertThat(texto(json.readTree(atualizada.body()).path("meals"), "id")).containsExactly(a.id().toString(), b.id().toString());
+        assertThat(json.readTree(atualizada.body()).path("restaurantes").size()).isEqualTo(1);
+        meals.excluir(dona.id(), a.id());
+        assertThat(texto(json.readTree(http("GET", "/api/listas/" + id, token, null, null).body()).path("meals"), "id")).containsExactly(b.id().toString());
+    }
+
+    @Test
+    void minhasListasTrazemContagensEAteQuatroFotosAprovadasDosItens() throws Exception {
+        var dona = conta();
+        String token = auth.login(new LoginRequest(dona.username(), SENHA)).token();
+        var fotosOk = fotosAprovadas(dona.id(), 4);
+        List<UUID> posts = new ArrayList<>();
+        for (int i = 0; i < 4; i++)
+            posts.add(UUID.fromString(json.readTree(http("POST", "/api/meals", token, json.writeValueAsString(pedidoPorPrato(null,
+                    List.of(prato(null, "Prato " + i, "4", fotosOk.get(i))))), "capa-" + i).body()).path("id").asString()));
+        var semFotoAprovada = publicar(dona.id(), "3");
+        var itens = new ArrayList<>(List.of(semFotoAprovada.id()));
+        itens.addAll(posts);
+        http("POST", "/api/listas", token, json.writeValueAsString(Map.of("titulo", "Com fotos", "mealIds", itens,
+                "restauranteIds", List.of(restaurante))), "capa-lista");
+        var linha = json.readTree(http("GET", "/api/eu/listas", token, null, null).body()).path("itens").get(0);
+        assertThat(linha.path("quantidadeMeals").asLong()).isEqualTo(5);
+        assertThat(linha.path("quantidadeRestaurantes").asLong()).isEqualTo(1);
+        // O post sem foto aprovada é pulado; vêm as 4 primeiras aprovadas, na ordem dos itens.
+        assertThat(texto(linha.path("fotos"), "id")).containsExactly(fotosOk.stream().map(UUID::toString).toArray(String[]::new));
+    }
+
+    @Test
+    void salvarListaDeOutraPessoaEVerEmMinhasListas() throws Exception {
+        var dona = conta();
+        var leitor = conta();
+        String token = auth.login(new LoginRequest(dona.username(), SENHA)).token();
+        String tokenLeitor = auth.login(new LoginRequest(leitor.username(), SENHA)).token();
+        var post = publicar(dona.id(), "4");
+        String id = json.readTree(http("POST", "/api/listas", token, json.writeValueAsString(Map.of("titulo", "Dela", "mealIds", List.of(post.id()))), "salva-1").body()).path("id").asString();
+        String minhaId = json.readTree(http("POST", "/api/listas", tokenLeitor, json.writeValueAsString(Map.of("titulo", "Minha")), "salva-2").body()).path("id").asString();
+        for (int i = 0; i < 2; i++)
+            assertThat(http("PUT", "/api/listas/" + id + "/salva", tokenLeitor, null, null).statusCode()).isEqualTo(204);
+        assertThat(json.readTree(http("GET", "/api/listas/" + id, tokenLeitor, null, null).body()).path("salvaPorMim").asBoolean()).isTrue();
+        var minhas = json.readTree(http("GET", "/api/eu/listas", tokenLeitor, null, null).body()).path("itens");
+        assertThat(texto(minhas, "id")).containsExactlyInAnyOrder(minhaId, id);
+        for (var item : minhas) {
+            if (item.path("id").asString().equals(id)) {
+                assertThat(item.path("minha").asBoolean()).isFalse();
+                assertThat(item.path("quantidadeMeals").asLong()).isEqualTo(1);
+                assertThat(item.path("quantidadeRestaurantes").asLong()).isZero();
+            }
+        }
+        // Salvar a própria lista não faz sentido: ela já está em "minhas listas".
+        assertThat(http("PUT", "/api/listas/" + minhaId + "/salva", tokenLeitor, null, null).statusCode()).isEqualTo(400);
+        for (int i = 0; i < 2; i++)
+            assertThat(http("DELETE", "/api/listas/" + id + "/salva", tokenLeitor, null, null).statusCode()).isEqualTo(204);
+        assertThat(texto(json.readTree(http("GET", "/api/eu/listas", tokenLeitor, null, null).body()).path("itens"), "id")).containsExactly(minhaId);
+        // A dona não vê as listas salvas de outra pessoa.
+        assertThat(texto(json.readTree(http("GET", "/api/eu/listas", token, null, null).body()).path("itens"), "id")).containsExactly(id);
+    }
+
+    @Test
     void dataDaRefeicaoNoFuturoERecusadaNaPublicacaoENaEdicao() {
         // AGORA = 19/10/2026 12:00 em São Luís.
         UUID autor = conta().id();
@@ -1718,6 +1826,12 @@ class JambuApiApplicationTests {
         List<String> ids = new ArrayList<>();
         json.readTree(resposta.body()).path("itens").forEach(item -> ids.add(item.path("id").asString()));
         return ids;
+    }
+    /** Valores de um campo em cada item de um array JSON. */
+    private static List<String> texto(JsonNode itens, String campo) {
+        List<String> valores = new ArrayList<>();
+        itens.forEach(item -> valores.add(item.path(campo).asString()));
+        return valores;
     }
     /** Item de uma lista paginada (perfil, restaurante) pelo id da Meal, na primeira página. */
     private tools.jackson.databind.JsonNode itemDaLista(String caminho, String token, UUID mealId) throws Exception {

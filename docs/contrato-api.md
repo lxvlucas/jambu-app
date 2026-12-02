@@ -342,6 +342,19 @@ O card traz `salvaPorMim` e `GET /api/restaurantes/{id}` traz `salvoPorMim`, amb
 salvo é a foto aprovada do 1º prato do post ativo mais recente ali (ou `null`); a nota é a média das meals (decisão 5).
 Cada pessoa só vê os próprios salvos (a rota usa o usuário do token, nunca um id do pedido).
 
+## Listas da Eatlist (V24)
+
+| Rota | Efeito |
+|---|---|
+| `POST /api/listas` + `Idempotency-Key` | Cria a lista `{ titulo (1–40), descricao? (≤ 150), mealIds?, restauranteIds? }` → 201. Mesma chave e mesmo conteúdo devolvem a mesma lista; outro conteúdo com a mesma chave → 409 |
+| `GET /api/listas/{id}` | `{ id, titulo, descricao, dono, minha, salvaPorMim, meals: [card], restaurantes: [{ restaurante, capa, notaMedia, quantidadeAvaliacoes }] }` |
+| `POST /api/listas/{id}/itens` | Só o dono (outra pessoa → 403): põe `mealIds`/`restauranteIds` no fim; os que já estão são ignorados. Devolve a lista |
+| `PUT`/`DELETE /api/listas/{id}/salva` | Salvar/tirar a lista de outra pessoa (idempotente). A própria lista → 400 "A lista já é sua." |
+| `GET /api/eu/listas?pagina=&limite=` | Minhas listas e as que salvei: `{ id, titulo, descricao, dono, minha, quantidadeMeals, quantidadeRestaurantes, fotos }` (até 4 fotos aprovadas dos primeiros itens, para a capa em grade) |
+
+As listas são públicas pelo id, como o post. Post excluído some da lista e das contagens; item inexistente no pedido → 400.
+Até 500 itens por lista. A capa própria (foto 1:1 da galeria) chega no próximo PR.
+
 ## Editar e excluir
 
 Envie para `PUT` o estado completo dos Dishes, com `versao` recebida na consulta.

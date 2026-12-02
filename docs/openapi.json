@@ -597,6 +597,29 @@
         "required" : [ "itens" ],
         "type" : "object"
       },
+      "ItensListaRequest" : {
+        "properties" : {
+          "mealIds" : {
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "maxItems" : 100,
+            "minItems" : 0,
+            "type" : "array"
+          },
+          "restauranteIds" : {
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "maxItems" : 100,
+            "minItems" : 0,
+            "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
       "JsonNode" : {
         "properties" : {
           "array" : {
@@ -684,6 +707,113 @@
           }
         },
         "required" : [ "url" ],
+        "type" : "object"
+      },
+      "ListaRequest" : {
+        "properties" : {
+          "descricao" : {
+            "maxLength" : 150,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "mealIds" : {
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "maxItems" : 100,
+            "minItems" : 0,
+            "type" : "array"
+          },
+          "restauranteIds" : {
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "maxItems" : 100,
+            "minItems" : 0,
+            "type" : "array"
+          },
+          "titulo" : {
+            "maxLength" : 40,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "titulo" ],
+        "type" : "object"
+      },
+      "ListaResponse" : {
+        "properties" : {
+          "descricao" : {
+            "type" : "string"
+          },
+          "dono" : {
+            "$ref" : "#/components/schemas/UsuarioResumoResponse"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "meals" : {
+            "items" : {
+              "$ref" : "#/components/schemas/MealResponse"
+            },
+            "type" : "array"
+          },
+          "minha" : {
+            "type" : "boolean"
+          },
+          "restaurantes" : {
+            "items" : {
+              "$ref" : "#/components/schemas/RestauranteResumido"
+            },
+            "type" : "array"
+          },
+          "salvaPorMim" : {
+            "type" : "boolean"
+          },
+          "titulo" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "descricao", "dono", "id", "meals", "minha", "restaurantes", "salvaPorMim", "titulo" ],
+        "type" : "object"
+      },
+      "ListaResumoResponse" : {
+        "properties" : {
+          "descricao" : {
+            "type" : "string"
+          },
+          "dono" : {
+            "$ref" : "#/components/schemas/UsuarioResumoResponse"
+          },
+          "fotos" : {
+            "items" : {
+              "$ref" : "#/components/schemas/FotoPublicaResponse"
+            },
+            "type" : "array"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "minha" : {
+            "type" : "boolean"
+          },
+          "quantidadeMeals" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "quantidadeRestaurantes" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "titulo" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "descricao", "dono", "fotos", "id", "minha", "quantidadeMeals", "quantidadeRestaurantes", "titulo" ],
         "type" : "object"
       },
       "LoginRequest" : {
@@ -970,6 +1100,26 @@
         "required" : [ "itens", "pagina", "total" ],
         "type" : "object"
       },
+      "PaginaResponseListaResumoResponse" : {
+        "properties" : {
+          "itens" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ListaResumoResponse"
+            },
+            "type" : "array"
+          },
+          "pagina" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "total" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "itens", "pagina", "total" ],
+        "type" : "object"
+      },
       "PaginaResponseRestauranteResumo" : {
         "properties" : {
           "itens" : {
@@ -1195,6 +1345,29 @@
           }
         },
         "required" : [ "atribuicaoCatalogo", "atribuicaoGoogleMaps", "atribuicoes", "bairro", "categoria", "dadosExternosDisponiveis", "endereco", "googleMapsUri", "googlePlaceId", "id", "latitude", "longitude", "nome", "notaMedia", "origem", "overtureId", "quantidadeAvaliacoes", "salvoPorMim", "situacao", "ultimaAvaliacaoEm", "versao" ],
+        "type" : "object"
+      },
+      "RestauranteResumido" : {
+        "properties" : {
+          "capa" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/FotoPublicaResponse"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "notaMedia" : {
+            "type" : [ "number", "null" ]
+          },
+          "quantidadeAvaliacoes" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "restaurante" : {
+            "$ref" : "#/components/schemas/RestauranteResumo"
+          }
+        },
+        "required" : [ "capa", "notaMedia", "quantidadeAvaliacoes", "restaurante" ],
         "type" : "object"
       },
       "RestauranteResumo" : {
@@ -1838,6 +2011,43 @@
         "tags" : [ "autenticacao-web-controller" ]
       }
     },
+    "/api/eu/listas" : {
+      "get" : {
+        "operationId" : "minhas",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "pagina",
+          "required" : false,
+          "schema" : {
+            "default" : 0,
+            "format" : "int32",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "limite",
+          "required" : false,
+          "schema" : {
+            "default" : 50,
+            "format" : "int32",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaginaResponseListaResumoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "lista-controller" ]
+      }
+    },
     "/api/eu/salvos/meals" : {
       "get" : {
         "operationId" : "meus_1",
@@ -2121,6 +2331,144 @@
           }
         },
         "tags" : [ "foto-controller" ]
+      }
+    },
+    "/api/listas" : {
+      "post" : {
+        "operationId" : "criar",
+        "parameters" : [ {
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ListaRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ListaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "lista-controller" ]
+      }
+    },
+    "/api/listas/{id}" : {
+      "get" : {
+        "operationId" : "consultar_4",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ListaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "lista-controller" ]
+      }
+    },
+    "/api/listas/{id}/itens" : {
+      "post" : {
+        "operationId" : "adicionar",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ItensListaRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ListaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "lista-controller" ]
+      }
+    },
+    "/api/listas/{id}/salva" : {
+      "delete" : {
+        "operationId" : "tirar_2",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "lista-controller" ]
+      },
+      "put" : {
+        "operationId" : "salvar_2",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "lista-controller" ]
       }
     },
     "/api/meals" : {
