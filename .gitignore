@@ -38,3 +38,18 @@ build/
 !.env.example
 application-local.properties
 .local/
+
+# Chaves, certificados e dumps de banco (nunca versionar; o repo é público)
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+*.dump
+*.backup
+*.bak
+dump*.sql
+backup*.sql
+credentials*.json
+credentials*.xml
