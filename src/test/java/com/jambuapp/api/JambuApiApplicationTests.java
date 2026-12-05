@@ -2167,6 +2167,20 @@ class JambuApiApplicationTests {
         @Bean @Primary RelogioTeste relogioTeste() { return new RelogioTeste(); }
         @Bean @Primary PlacesSimulado placesSimulado() { return new PlacesSimulado(); }
         @Bean @Primary ModeracaoSimulada moderacaoSimulada() { return new ModeracaoSimulada(); }
+        @Bean @Primary GeocodificadorSimulado geocodificadorSimulado() { return new GeocodificadorSimulado(); }
+    }
+    static class GeocodificadorSimulado implements GeocodificadorReverso {
+        volatile boolean falhar;
+        volatile String endereco;
+        volatile double[] ultimoPonto;
+        final AtomicInteger chamadas = new AtomicInteger();
+        @Override public String endereco(double latitude, double longitude) {
+            assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
+            chamadas.incrementAndGet();
+            ultimoPonto = new double[] { latitude, longitude };
+            if (falhar) throw PlacesException.indisponivel();
+            return endereco;
+        }
     }
     private RestauranteResponse selecionar(String placeId) {
         jdbc.update("""

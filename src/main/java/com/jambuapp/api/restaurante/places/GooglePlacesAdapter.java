@@ -1,6 +1,5 @@
 package com.jambuapp.api.restaurante.places;
 
-import java.net.http.*;
 import java.util.*;
 import java.util.concurrent.*;
 import com.jambuapp.api.comum.RegraNegocioException;
@@ -9,9 +8,7 @@ import com.jambuapp.api.restaurante.CotaPlacesService;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.event.EventListener;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -23,15 +20,13 @@ public class GooglePlacesAdapter implements ProvedorRestaurantes {
     public static final String DETAILS_MASK = "id,types";
     private final PlacesProperties config;
     private final JsonMapper json;
-    private final HttpClient http;
-    private final CotaPlacesService cota;
+    private final ChamadaGoogle google;
     private final AreaCatalogo area;
     public GooglePlacesAdapter(PlacesProperties config, JsonMapper json, CotaPlacesService cota, AreaCatalogo area) {
         this.config = config;
         this.json = json;
-        this.cota = cota;
         this.area = area;
-        this.http = HttpClient.newBuilder().connectTimeout(config.timeout()).followRedirects(HttpClient.Redirect.NEVER).build();
+        this.google = new ChamadaGoogle(config, json, cota);
     }
     /**
      * A 1ª chamada depois de subir gastava 2 a 3 s dos 3 s do timeout (JVM e TLS frios). Abre a conexão ao subir,
@@ -40,10 +35,7 @@ public class GooglePlacesAdapter implements ProvedorRestaurantes {
     @EventListener(ApplicationReadyEvent.class)
     public void aquecer() { aquecerConexao(); }
     CompletableFuture<?> aquecerConexao() {
-        if (!config.habilitado() || config.apiKey().isBlank()) return CompletableFuture.completedFuture(null);
-        var request = HttpRequest.newBuilder(config.baseUrl().resolve("./places:autocomplete")).timeout(config.timeout())
-                .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString("{}")).build();
-        return http.sendAsync(request, HttpResponse.BodyHandlers.discarding()).exceptionally(ex -> null);
+        return google.aquecer(config.baseUrl().resolve("./places:autocomplete"));
     }
     @Override
     public List<SugestaoLugar> sugerir(String termo, UUID tokenSessao) {
@@ -101,33 +93,8 @@ public class GooglePlacesAdapter implements ProvedorRestaurantes {
         return executar(caminho, mascara, corpo, true);
     }
     private JsonNode executar(String caminho, String mascara, String corpo, boolean cobrar) {
-        if (TransactionSynchronizationManager.isActualTransactionActive())
-            throw new IllegalStateException("Chamada Places não pode ocorrer dentro de transação de banco.");
-        if (!config.habilitado() || config.apiKey().isBlank())
-            throw new PlacesException(HttpStatus.SERVICE_UNAVAILABLE, "places_nao_configurado", "Integração de restaurantes não configurada.");
         // O prefixo relativo impede que o ':' de places:autocomplete seja interpretado como esquema URI.
-        var request = HttpRequest.newBuilder(config.baseUrl().resolve("./" + caminho)).timeout(config.timeout())
-                .header("X-Goog-Api-Key", config.apiKey()).header("X-Goog-FieldMask", mascara)
-                .header("Content-Type", "application/json");
-        if (corpo == null) request.GET(); else request.POST(HttpRequest.BodyPublishers.ofString(corpo));
-        if (cobrar) cota.reservar();
-        var futuro = http.sendAsync(request.build(), HttpResponse.BodyHandlers.ofString());
-        HttpResponse<String> resposta;
-        try { resposta = futuro.get(config.timeout().toMillis(), TimeUnit.MILLISECONDS); }
-        catch (InterruptedException ex) { futuro.cancel(true); Thread.currentThread().interrupt(); throw PlacesException.indisponivel(); }
-        catch (TimeoutException ex) { futuro.cancel(true); throw new PlacesException(HttpStatus.GATEWAY_TIMEOUT, "places_timeout", "O provedor de restaurantes não respondeu a tempo."); }
-        catch (ExecutionException ex) {
-            if (ex.getCause() instanceof HttpTimeoutException)
-                throw new PlacesException(HttpStatus.GATEWAY_TIMEOUT, "places_timeout", "O provedor de restaurantes não respondeu a tempo.");
-            throw PlacesException.indisponivel();
-        }
-        if (resposta.statusCode() == 404 || resposta.statusCode() == 400)
-            throw new PlacesException(HttpStatus.UNPROCESSABLE_CONTENT, "lugar_invalido", "Lugar ou seleção não reconhecido pelo provedor.");
-        if (resposta.statusCode() == 429 || resposta.statusCode() >= 500 || resposta.statusCode() == 401 || resposta.statusCode() == 403)
-            throw PlacesException.indisponivel();
-        if (resposta.statusCode() != 200) throw PlacesException.respostaInvalida();
-        try { return json.readTree(resposta.body()); }
-        catch (RuntimeException ex) { throw PlacesException.respostaInvalida(); }
+        return google.executar(config.baseUrl().resolve("./" + caminho), mascara, corpo, cobrar);
     }
     private static String texto(JsonNode node, String campo) {
         var valor = node.path(campo);
