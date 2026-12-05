@@ -27,12 +27,12 @@ public class GoogleGeocodingAdapter implements GeocodificadorReverso {
     }
 
     @Override
-    public String endereco(double latitude, double longitude) {
+    public EnderecoCurto endereco(double latitude, double longitude) {
         String caminho = "./geocode/location/" + coordenada(latitude) + "," + coordenada(longitude) + "?languageCode=pt-BR&regionCode=BR";
         var node = google.executar(config.baseUrl().resolve(caminho), MASCARA, null, true);
         if (!node.isObject() || (node.has("results") && !node.path("results").isArray())) throw PlacesException.respostaInvalida();
         for (var resultado : node.path("results")) {
-            String endereco = EnderecoCurto.de(componentes(resultado));
+            var endereco = EnderecoCurto.de(componentes(resultado));
             if (endereco != null) return endereco;
         }
         return null;

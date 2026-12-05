@@ -2168,13 +2168,35 @@ class JambuApiApplicationTests {
         @Bean @Primary PlacesSimulado placesSimulado() { return new PlacesSimulado(); }
         @Bean @Primary ModeracaoSimulada moderacaoSimulada() { return new ModeracaoSimulada(); }
         @Bean @Primary GeocodificadorSimulado geocodificadorSimulado() { return new GeocodificadorSimulado(); }
+        @Bean @Primary EnderecosSimulado enderecosSimulado() { return new EnderecosSimulado(); }
+    }
+    static class EnderecosSimulado implements ProvedorEnderecos {
+        volatile boolean falhar;
+        volatile List<SugestaoEndereco> sugestoes = List.of();
+        volatile Coordenada local = new Coordenada(-2.4931, -44.2468);
+        final AtomicInteger chamadas = new AtomicInteger();
+        volatile UUID ultimoToken;
+        @Override public List<SugestaoEndereco> sugerirEnderecos(String termo, UUID token) {
+            registrar(token);
+            return sugestoes;
+        }
+        @Override public Coordenada localizar(String placeId, UUID token) {
+            registrar(token);
+            return local;
+        }
+        private void registrar(UUID token) {
+            assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
+            chamadas.incrementAndGet();
+            ultimoToken = token;
+            if (falhar) throw PlacesException.indisponivel();
+        }
     }
     static class GeocodificadorSimulado implements GeocodificadorReverso {
         volatile boolean falhar;
-        volatile String endereco;
+        volatile EnderecoCurto endereco;
         volatile double[] ultimoPonto;
         final AtomicInteger chamadas = new AtomicInteger();
-        @Override public String endereco(double latitude, double longitude) {
+        @Override public EnderecoCurto endereco(double latitude, double longitude) {
             assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
             chamadas.incrementAndGet();
             ultimoPonto = new double[] { latitude, longitude };

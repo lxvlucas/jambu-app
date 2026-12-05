@@ -431,14 +431,17 @@
           "atribuicao" : {
             "type" : [ "string", "null" ]
           },
-          "endereco" : {
-            "type" : [ "string", "null" ]
-          },
           "estado" : {
             "type" : "string"
+          },
+          "regiao" : {
+            "type" : [ "string", "null" ]
+          },
+          "rua" : {
+            "type" : [ "string", "null" ]
           }
         },
-        "required" : [ "atribuicao", "endereco", "estado" ],
+        "required" : [ "atribuicao", "estado", "regiao", "rua" ],
         "type" : "object"
       },
       "ExplorarResponse" : {
@@ -912,6 +915,37 @@
           }
         },
         "required" : [ "capa", "descricao", "dono", "fotos", "id", "minha", "quantidadeMeals", "quantidadeRestaurantes", "titulo" ],
+        "type" : "object"
+      },
+      "LocalEnderecoRequest" : {
+        "properties" : {
+          "googlePlaceId" : {
+            "pattern" : "[A-Za-z0-9_-]{1,1024}",
+            "type" : "string"
+          },
+          "tokenSessao" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [ "googlePlaceId", "tokenSessao" ],
+        "type" : "object"
+      },
+      "LocalEnderecoResponse" : {
+        "properties" : {
+          "estado" : {
+            "type" : "string"
+          },
+          "latitude" : {
+            "format" : "double",
+            "type" : [ "number", "null" ]
+          },
+          "longitude" : {
+            "format" : "double",
+            "type" : [ "number", "null" ]
+          }
+        },
+        "required" : [ "estado", "latitude", "longitude" ],
         "type" : "object"
       },
       "LoginRequest" : {
@@ -1771,6 +1805,21 @@
         "required" : [ "atual", "canal", "criadaEm", "descricao", "expiraEm", "id", "ultimaAtividadeEm" ],
         "type" : "object"
       },
+      "SugestaoEndereco" : {
+        "properties" : {
+          "googlePlaceId" : {
+            "type" : "string"
+          },
+          "principal" : {
+            "type" : "string"
+          },
+          "secundario" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "googlePlaceId", "principal", "secundario" ],
+        "type" : "object"
+      },
       "SugestaoLugar" : {
         "properties" : {
           "descricao" : {
@@ -1781,6 +1830,39 @@
           }
         },
         "required" : [ "descricao", "googlePlaceId" ],
+        "type" : "object"
+      },
+      "SugestoesEnderecoRequest" : {
+        "properties" : {
+          "termo" : {
+            "maxLength" : 100,
+            "minLength" : 3,
+            "type" : "string"
+          },
+          "tokenSessao" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [ "termo", "tokenSessao" ],
+        "type" : "object"
+      },
+      "SugestoesEnderecoResponse" : {
+        "properties" : {
+          "atribuicao" : {
+            "type" : [ "string", "null" ]
+          },
+          "estado" : {
+            "type" : "string"
+          },
+          "sugestoes" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SugestaoEndereco"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "atribuicao", "estado", "sugestoes" ],
         "type" : "object"
       },
       "SugestoesRestaurantesResponse" : {
@@ -3475,6 +3557,62 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/EnderecoPontoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "restaurante-controller" ]
+      }
+    },
+    "/api/restaurantes/enderecos/locais" : {
+      "post" : {
+        "operationId" : "localEndereco",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LocalEnderecoRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LocalEnderecoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "restaurante-controller" ]
+      }
+    },
+    "/api/restaurantes/enderecos/sugestoes" : {
+      "post" : {
+        "operationId" : "sugestoesEndereco",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SugestoesEnderecoRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SugestoesEnderecoResponse"
                 }
               }
             },

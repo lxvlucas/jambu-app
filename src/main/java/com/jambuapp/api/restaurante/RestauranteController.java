@@ -14,8 +14,10 @@ public class RestauranteController {
     private final RestauranteService restaurantes;
     private final CadastroRestauranteService cadastros;
     private final ConsultaMealService meals;
-    public RestauranteController(RestauranteService restaurantes, CadastroRestauranteService cadastros, ConsultaMealService meals) {
-        this.restaurantes = restaurantes; this.cadastros = cadastros; this.meals = meals;
+    private final BuscaEnderecoService enderecos;
+    public RestauranteController(RestauranteService restaurantes, CadastroRestauranteService cadastros, ConsultaMealService meals,
+            BuscaEnderecoService enderecos) {
+        this.restaurantes = restaurantes; this.cadastros = cadastros; this.meals = meals; this.enderecos = enderecos;
     }
     @GetMapping
     public ResponseEntity<SugestoesRestaurantesResponse> buscar(
@@ -37,6 +39,18 @@ public class RestauranteController {
     public ResponseEntity<EnderecoPontoResponse> endereco(@AuthenticationPrincipal UsuarioAutenticado principal,
             @Valid @RequestBody EnderecoPontoRequest request) {
         return semCache(restaurantes.enderecoDoPonto(principal.usuarioId(), request.latitude(), request.longitude()));
+    }
+    /** Sugestões de endereço para mover o mapa do "Onde fica?" (Google Maps, só exibidas). */
+    @PostMapping("/enderecos/sugestoes")
+    public ResponseEntity<SugestoesEnderecoResponse> sugestoesEndereco(@AuthenticationPrincipal UsuarioAutenticado principal,
+            @Valid @RequestBody SugestoesEnderecoRequest request) {
+        return semCache(enderecos.sugerir(principal.usuarioId(), request.termo(), request.tokenSessao()));
+    }
+    /** Ponto do endereço escolhido, só para mover a câmera. */
+    @PostMapping("/enderecos/locais")
+    public ResponseEntity<LocalEnderecoResponse> localEndereco(@AuthenticationPrincipal UsuarioAutenticado principal,
+            @Valid @RequestBody LocalEnderecoRequest request) {
+        return semCache(enderecos.localizar(principal.usuarioId(), request.googlePlaceId(), request.tokenSessao()));
     }
     @PostMapping("/selecoes")
     public ResponseEntity<RestauranteResponse> selecionar(@Valid @RequestBody SelecionarRestauranteRequest request) {

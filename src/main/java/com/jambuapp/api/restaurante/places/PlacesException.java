@@ -12,4 +12,12 @@ public class PlacesException extends RegraNegocioException {
     public static PlacesException respostaInvalida() {
         return new PlacesException(HttpStatus.BAD_GATEWAY, "places_resposta_invalida", "O provedor retornou uma resposta inválida.");
     }
+    /** Estado que o app recebe quando o Google falha (busca, endereço do ponto, sugestões e local do endereço). */
+    public String estado() {
+        return switch (getCodigo()) {
+            case "places_cota_esgotada" -> "COTA_ESGOTADA";
+            case "places_nao_configurado" -> "DESATIVADO";
+            default -> "INDISPONIVEL";
+        };
+    }
 }

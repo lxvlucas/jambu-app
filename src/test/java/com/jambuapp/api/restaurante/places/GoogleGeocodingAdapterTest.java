@@ -66,7 +66,7 @@ class GoogleGeocodingAdapterTest {
     }
 
     @Test void enderecoCurtoDoPrimeiroResultadoComRua() {
-        assertThat(adapter.endereco(-2.4931, -44.2468)).isEqualTo("Av. Litorânea, 8 - Quintas do Calhau");
+        assertThat(adapter.endereco(-2.4931, -44.2468)).isEqualTo(new EnderecoCurto("Av. Litorânea, 8", "Quintas do Calhau, São Luís"));
         assertThat(metodo).isEqualTo("GET");
         assertThat(uri.getPath()).isEqualTo("/v4/geocode/location/-2.4931,-44.2468");
         assertThat(uri.getQuery()).contains("languageCode=pt-BR").contains("regionCode=BR").doesNotContain("key=");
