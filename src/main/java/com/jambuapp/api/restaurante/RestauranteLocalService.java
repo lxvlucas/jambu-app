@@ -22,6 +22,24 @@ public class RestauranteLocalService {
     public Optional<UUID> porGoogle(String placeId) {
         return restaurantes.findByGooglePlaceId(placeId).map(Restaurante::getId);
     }
+    /** E3: restaurantes (rejeitados inclusive) já ligados a estas sugestões do Google, para a busca não repetir o lugar. */
+    public List<RestauranteResumo> ligadosAoGoogle(Collection<String> googlePlaceIds) {
+        if (googlePlaceIds.isEmpty()) return List.of();
+        return restaurantes.findByGooglePlaceIdIn(googlePlaceIds).stream()
+                .map(RestauranteResumo::de).toList();
+    }
+    /** Nota média e quantidade de avaliações de cada restaurante, na mesma ordem, numa consulta (sem capa). */
+    public List<RestauranteResumido> comNotas(List<RestauranteResumo> lista) {
+        if (lista.isEmpty()) return List.of();
+        Map<UUID, MealRepository.EstatisticaRestaurante> estatisticas = new HashMap<>();
+        meals.estatisticas(lista.stream().map(RestauranteResumo::id).toList())
+                .forEach(e -> estatisticas.put(e.getRestauranteId(), e));
+        return lista.stream().map(r -> {
+            var e = estatisticas.get(r.id());
+            return new RestauranteResumido(r, null, e == null ? null : e.getNotaMedia().setScale(2, RoundingMode.HALF_UP),
+                    e == null ? 0 : e.getQuantidade());
+        }).toList();
+    }
     public List<RestauranteResumo> buscar(String termo) {
         String normalizado = NomesRestaurantes.normalizar(termo);
         if (normalizado.isEmpty()) return List.of();

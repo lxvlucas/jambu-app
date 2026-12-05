@@ -1645,6 +1645,39 @@
         "required" : [ "itens" ],
         "type" : "object"
       },
+      "ResultadoBusca" : {
+        "properties" : {
+          "endereco" : {
+            "type" : [ "string", "null" ]
+          },
+          "googlePlaceId" : {
+            "type" : [ "string", "null" ]
+          },
+          "nome" : {
+            "type" : [ "string", "null" ]
+          },
+          "notaMedia" : {
+            "type" : [ "number", "null" ]
+          },
+          "quantidadeAvaliacoes" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "restaurante" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/RestauranteResumo"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "tipo" : {
+            "enum" : [ "JAMBU", "GOOGLE" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "endereco", "googlePlaceId", "nome", "notaMedia", "quantidadeAvaliacoes", "restaurante", "tipo" ],
+        "type" : "object"
+      },
       "ResumoCurtidas" : {
         "properties" : {
           "curtidaPorMim" : {
@@ -1825,11 +1858,17 @@
           "descricao" : {
             "type" : "string"
           },
+          "endereco" : {
+            "type" : [ "string", "null" ]
+          },
           "googlePlaceId" : {
+            "type" : "string"
+          },
+          "nome" : {
             "type" : "string"
           }
         },
-        "required" : [ "descricao", "googlePlaceId" ],
+        "required" : [ "descricao", "endereco", "googlePlaceId", "nome" ],
         "type" : "object"
       },
       "SugestoesEnderecoRequest" : {
@@ -1891,12 +1930,18 @@
           "podeVerMais" : {
             "type" : "boolean"
           },
+          "resultados" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ResultadoBusca"
+            },
+            "type" : "array"
+          },
           "tokenSessao" : {
             "format" : "uuid",
             "type" : [ "string", "null" ]
           }
         },
-        "required" : [ "atribuicaoGoogleMaps", "estadoExterno", "itens", "locais", "podeAdicionar", "podeVerMais", "tokenSessao" ],
+        "required" : [ "atribuicaoGoogleMaps", "estadoExterno", "itens", "locais", "podeAdicionar", "podeVerMais", "resultados", "tokenSessao" ],
         "type" : "object"
       },
       "UsuarioResumoResponse" : {

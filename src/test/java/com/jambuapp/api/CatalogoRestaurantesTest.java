@@ -54,6 +54,7 @@ class CatalogoRestaurantesTest {
     @BeforeEach void preparar() {
         places.falhar = false;
         places.chamadas.set(0);
+        places.sugestoes = JambuApiApplicationTests.PlacesSimulado.SUGESTOES_PADRAO;
         geocodificador.falhar = false;
         geocodificador.endereco = null;
         geocodificador.ultimoPonto = null;
@@ -73,22 +74,53 @@ class CatalogoRestaurantesTest {
     }
     @AfterEach void restaurar() { places.falhar = false; }
 
-    @Test void localPrimeiroVerMaisAmpliaMantemLocaisEControlaRepeticao() {
+    @Test void jambuEGoogleNaMesmaRespostaSemVerMais() {
+        // E3: uma lista só, Jambu primeiro; o Google entra junto a partir de 3 letras, sem "ver mais".
         String nome = "Aka " + UUID.randomUUID();
         var criado = cadastrar(nome);
         int antes = places.chamadas.get();
         var busca = service.buscar(nome, null, false, autor);
         assertThat(busca.locais()).extracting(RestauranteResumo::id).contains(criado.restaurante().id());
-        assertThat(busca.podeVerMais()).isTrue();
-        assertThat(busca.estadoExterno()).isEqualTo("NAO_SOLICITADO");
-        assertThat(places.chamadas.get()).isEqualTo(antes);
-        var ampliada = service.buscar(nome, busca.tokenSessao(), true, autor);
-        assertThat(ampliada.locais()).isEqualTo(busca.locais());
-        assertThat(ampliada.itens()).isNotEmpty();
-        assertThat(ampliada.atribuicaoGoogleMaps()).isEqualTo("Google Maps");
+        assertThat(busca.estadoExterno()).isEqualTo("DISPONIVEL");
+        assertThat(busca.podeVerMais()).isFalse();
+        assertThat(busca.atribuicaoGoogleMaps()).isEqualTo("Google Maps");
         assertThat(places.chamadas.get()).isEqualTo(antes + 1);
-        assertThat(service.buscar(nome, busca.tokenSessao(), true, autor).estadoExterno()).isEqualTo("AGUARDE");
+        var primeiro = busca.resultados().get(0);
+        assertThat(primeiro.tipo()).isEqualTo(TipoResultadoBusca.JAMBU);
+        assertThat(primeiro.restaurante().id()).isEqualTo(criado.restaurante().id());
+        assertThat(primeiro.nome()).isEqualTo(nome);
+        assertThat(primeiro.notaMedia()).isNull();
+        var ultimo = busca.resultados().get(busca.resultados().size() - 1);
+        assertThat(ultimo.tipo()).isEqualTo(TipoResultadoBusca.GOOGLE);
+        assertThat(ultimo.nome()).isEqualTo("Nome externo simulado");
+        assertThat(ultimo.googlePlaceId()).isEqualTo("teste_sugestao");
+        // Compatibilidade com o app antigo até a E4: "ampliar" não chama de novo; o limite por pessoa continua.
+        var repetida = service.buscar(nome, busca.tokenSessao(), true, autor);
+        assertThat(repetida.estadoExterno()).isEqualTo("AGUARDE");
+        assertThat(repetida.resultados()).extracting(ResultadoBusca::tipo).containsOnly(TipoResultadoBusca.JAMBU);
         assertThat(places.chamadas.get()).isEqualTo(antes + 1);
+    }
+
+    @Test void sugestaoDoGoogleJaCadastradaViraORestauranteDoJambuComNota() {
+        String placeId = "ChIJ_" + UUID.randomUUID().toString().replace("-", "");
+        var criado = cadastrar("Ponto do Açaí " + UUID.randomUUID());
+        jdbc.update("update restaurantes set google_place_id = ?, places_validado_em = now() where id = ?", placeId,
+                criado.restaurante().id());
+        publicar(criado.restaurante().id());
+        places.sugestoes = List.of(new SugestaoLugar(placeId, "Açaí do Ponto, Centro", "Açaí do Ponto", "Centro"),
+                new SugestaoLugar("ChIJ_novo", "Akaya, Renascença", "Akaya", "Renascença"));
+        // O termo não acha nada no catálogo: só o Google liga as duas pontas.
+        var busca = service.buscar("zzq " + UUID.randomUUID(), null, false, autor);
+        assertThat(busca.resultados()).extracting(ResultadoBusca::tipo)
+                .containsExactly(TipoResultadoBusca.JAMBU, TipoResultadoBusca.GOOGLE);
+        var jambu = busca.resultados().get(0);
+        assertThat(jambu.restaurante().id()).isEqualTo(criado.restaurante().id());
+        assertThat(jambu.nome()).isEqualTo(criado.restaurante().nome());
+        assertThat(jambu.notaMedia()).isEqualByComparingTo("4.50");
+        assertThat(jambu.quantidadeAvaliacoes()).isEqualTo(1);
+        assertThat(busca.resultados().get(1).endereco()).isEqualTo("Renascença");
+        // App antigo: a sugestão já cadastrada também some de "itens".
+        assertThat(busca.itens()).extracting(SugestaoLugar::googlePlaceId).containsExactly("ChIJ_novo");
     }
 
     @Test void buscaVaziaAmpliaSozinhaEFalhaNaoImpedeCadastroMealOuPerfilLocal() {
@@ -111,7 +143,6 @@ class CatalogoRestaurantesTest {
         var criado = cadastrar("Café Açúcar " + sufixo);
         var busca = service.buscar("cafe acu " + sufixo, null, false, autor);
         assertThat(busca.locais()).extracting(RestauranteResumo::id).contains(criado.restaurante().id());
-        assertThat(places.chamadas.get()).isZero();
     }
 
     @Test void googleSoComTresLetrasOuMais() {
@@ -144,14 +175,12 @@ class CatalogoRestaurantesTest {
         assertThat(config.limiteGoogleDia()).isEqualTo(300);
     }
 
-    @Test void buscaToleraErroDeDigitacaoSemChamarGoogle() {
+    @Test void buscaToleraErroDeDigitacao() {
         // T06: trigramas (pg_trgm) perdoam "burguer" no lugar de "burger".
         String sufixo = UUID.randomUUID().toString().substring(0, 8);
         var criado = cadastros.cadastrar(autor, UUID.randomUUID().toString(), manual("Burger Night " + sufixo, -2.531, -44.301, Set.of()));
         var busca = service.buscar("burguer nigth " + sufixo, null, false, autor);
         assertThat(busca.locais()).extracting(RestauranteResumo::id).contains(criado.restaurante().id());
-        assertThat(busca.estadoExterno()).isEqualTo("NAO_SOLICITADO");
-        assertThat(places.chamadas.get()).isZero();
     }
 
     @Test void buscaAchaRestaurantePeloNomeDePratoJaAvaliado() {
@@ -161,7 +190,7 @@ class CatalogoRestaurantesTest {
                 List.of(new DishRequest(null, "Tacacá " + sufixo, new BigDecimal("4.5"), foto(autor))), null, null, null, null));
         var busca = service.buscar("tacaca " + sufixo, null, false, autor);
         assertThat(busca.locais()).extracting(RestauranteResumo::id).containsExactly(criado.restaurante().id());
-        assertThat(places.chamadas.get()).isZero();
+        assertThat(busca.resultados().get(0).notaMedia()).isEqualByComparingTo("4.50");
     }
 
     @Test void provisoriosAparecemDepoisDosVerificados() {

@@ -2,6 +2,8 @@ package com.jambuapp.api.restaurante;
 
 import java.net.URI;
 import java.util.*;
+import java.util.stream.Stream;
+import org.jspecify.annotations.Nullable;
 import com.jambuapp.api.comum.RegraNegocioException;
 import com.jambuapp.api.restaurante.places.*;
 import org.springframework.http.HttpStatus;
@@ -41,21 +43,32 @@ public class RestauranteService {
         UUID sessao = tokenSessao == null ? UUID.randomUUID() : tokenSessao;
         var locais = local.buscar(termo);
         if (locais.isEmpty()) semResultado.registrar(termo);
-        if (!locais.isEmpty() && !ampliar)
-            return new SugestoesRestaurantesResponse(locais, List.of(), "NAO_SOLICITADO", true, true, sessao, null);
-        // O Google só é consultado a partir de 3 letras; a busca local já roda com 2.
+        // E3: o Google entra na mesma resposta a partir de 3 letras (a busca local já roda com 2). "ampliar" só
+        // existe para o app antigo até a E4 e não muda nada: o limite por pessoa segura a repetição.
         if (NomesRestaurantes.normalizar(termo).length() < 3)
-            return new SugestoesRestaurantesResponse(locais, List.of(), "TERMO_CURTO", false, true, sessao, null);
+            return resposta(locais, List.of(), "TERMO_CURTO", false, sessao, null);
         String bloqueio = usuarioId == null ? null : cota.verificarBusca(usuarioId);
-        if (bloqueio != null)
-            return new SugestoesRestaurantesResponse(locais, List.of(), bloqueio, !"LIMITE_DIARIO".equals(bloqueio), true, sessao, null);
+        if (bloqueio != null) return resposta(locais, List.of(), bloqueio, !"LIMITE_DIARIO".equals(bloqueio), sessao, null);
+        List<SugestaoLugar> externos;
         try {
-            var externos = places.sugerir(termo.strip(), sessao);
-            return new SugestoesRestaurantesResponse(locais, externos,
-                    externos.isEmpty() ? "SEM_RESULTADOS" : "DISPONIVEL", false, true, sessao, "Google Maps");
+            externos = places.sugerir(termo.strip(), sessao);
         } catch (PlacesException ex) {
-            return new SugestoesRestaurantesResponse(locais, List.of(), ex.estado(), false, true, sessao, null);
+            return resposta(locais, List.of(), ex.estado(), false, sessao, null);
         }
+        return resposta(locais, externos, externos.isEmpty() ? "SEM_RESULTADOS" : "DISPONIVEL", false, sessao, "Google Maps");
+    }
+    /** Lista única (Jambu com nota, depois Google sem os lugares já cadastrados) e as listas antigas do app. */
+    private SugestoesRestaurantesResponse resposta(List<RestauranteResumo> locais, List<SugestaoLugar> externos,
+            String estado, boolean podeVerMais, UUID sessao, @Nullable String atribuicao) {
+        var ligados = local.ligadosAoGoogle(externos.stream().map(SugestaoLugar::googlePlaceId).toList());
+        var comNotas = local.comNotas(Stream.concat(locais.stream(), ligados.stream()).toList());
+        var resultados = ListaUnificada.montar(comNotas.subList(0, locais.size()),
+                comNotas.subList(locais.size(), comNotas.size()), externos);
+        // App antigo: "itens" são as mesmas sugestões que sobraram como GOOGLE na lista única.
+        Set<String> sobraram = new HashSet<>();
+        resultados.forEach(r -> { if (r.tipo() == TipoResultadoBusca.GOOGLE) sobraram.add(r.googlePlaceId()); });
+        var itens = externos.stream().filter(s -> sobraram.contains(s.googlePlaceId())).toList();
+        return new SugestoesRestaurantesResponse(resultados, locais, itens, estado, podeVerMais, true, sessao, atribuicao);
     }
     /** Compatibilidade: referências Google já existentes são reutilizadas sem HTTP. */
     public RestauranteResponse selecionar(SelecionarRestauranteRequest request) {

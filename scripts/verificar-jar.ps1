@@ -67,13 +67,11 @@ try {
     if ($cadastroRestaurante.situacao -ne 'CRIADO') { throw 'O cadastro local não concluiu.' }
     $restauranteIdSmoke = $cadastroRestaurante.restaurante.id
     $termo = [Uri]::EscapeDataString($nomeRestaurante)
+    # E3: lista única; com o Google desativado, o catálogo local continua vindo primeiro e dá para adicionar.
     $busca = Invoke-RestMethod "$base/api/restaurantes?termo=$termo" -Headers $headers
-    if ($busca.estadoExterno -ne 'NAO_SOLICITADO' -or -not $busca.podeVerMais -or $busca.locais[0].id -ne $restauranteIdSmoke) {
-        throw 'A busca não priorizou o catálogo local com opção de ampliar.'
-    }
-    $ampliada = Invoke-RestMethod "$base/api/restaurantes?termo=$termo&ampliar=true" -Headers $headers
-    if ($ampliada.estadoExterno -ne 'DESATIVADO' -or $ampliada.locais[0].id -ne $restauranteIdSmoke -or -not $ampliada.podeAdicionar) {
-        throw 'A ampliação com Google desativado não preservou o fluxo local.'
+    if ($busca.estadoExterno -ne 'DESATIVADO' -or $busca.resultados[0].tipo -ne 'JAMBU' -or
+            $busca.resultados[0].restaurante.id -ne $restauranteIdSmoke -or -not $busca.podeAdicionar) {
+        throw 'A busca com Google desativado não trouxe o catálogo local primeiro na lista única.'
     }
     # Cada prato tem a sua foto (V21): o app envia a foto antes e publica com o id dela dentro do prato.
     $foto = Invoke-RestMethod "$base/api/fotos" -Method Post -Headers @{ Authorization=$headers.Authorization } `

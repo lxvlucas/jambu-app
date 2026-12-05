@@ -15,7 +15,8 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 @EnableConfigurationProperties(PlacesProperties.class)
 public class GooglePlacesAdapter implements ProvedorRestaurantes, ProvedorEnderecos {
-    public static final String AUTOCOMPLETE_MASK = "suggestions.placePrediction.placeId,suggestions.placePrediction.text.text,suggestions.placePrediction.types";
+    public static final String AUTOCOMPLETE_MASK = "suggestions.placePrediction.placeId,suggestions.placePrediction.text.text,"
+            + "suggestions.placePrediction.structuredFormat,suggestions.placePrediction.types";
     /** Só id e types: SKU Essentials; nome e endereço do Google não podem ser guardados nem são usados (T02). */
     public static final String DETAILS_MASK = "id,types";
     /** No máximo 5 sugestões de endereço na tela (o Google costuma mandar até 5, mas não garante). */
@@ -53,7 +54,12 @@ public class GooglePlacesAdapter implements ProvedorRestaurantes, ProvedorEndere
             String id = texto(prediction, "placeId");
             String descricao = texto(prediction.path("text"), "text");
             if (id == null || descricao == null) throw PlacesException.respostaInvalida();
-            if (tipos(prediction).stream().anyMatch(config.tiposAceitos()::contains)) sugestoes.add(new SugestaoLugar(id, descricao));
+            // E3: nome em cima e rua/bairro embaixo (structuredFormat); sem ele, o texto inteiro vira o nome.
+            var formato = prediction.path("structuredFormat");
+            String nome = texto(formato.path("mainText"), "text");
+            if (tipos(prediction).stream().anyMatch(config.tiposAceitos()::contains))
+                sugestoes.add(new SugestaoLugar(id, descricao, nome == null ? descricao : nome,
+                        nome == null ? null : texto(formato.path("secondaryText"), "text")));
         }
         return List.copyOf(sugestoes);
     }

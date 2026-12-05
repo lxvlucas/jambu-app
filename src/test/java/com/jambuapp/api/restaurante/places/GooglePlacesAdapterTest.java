@@ -73,16 +73,24 @@ class GooglePlacesAdapterTest {
     void autocompleteUsaPostMascaraMinimaTokenEFiltroDeTipos() {
         resposta = """
                 {"suggestions":[
-                  {"placePrediction":{"placeId":"ChIJ_teste","text":{"text":"Restaurante de teste"},"types":["restaurant"]}},
+                  {"placePrediction":{"placeId":"ChIJ_teste","text":{"text":"Restaurante de teste, Rua Grande, 10 - Centro"},
+                    "structuredFormat":{"mainText":{"text":"Restaurante de teste"},"secondaryText":{"text":"Rua Grande, 10 - Centro"}},
+                    "types":["restaurant"]}},
+                  {"placePrediction":{"placeId":"ChIJ_sem_formato","text":{"text":"Só o texto"},"types":["restaurant"]}},
                   {"placePrediction":{"placeId":"escola","text":{"text":"Escola"},"types":["school"]}},
                   {"queryPrediction":{"text":{"text":"Consulta livre"}}}]}
                 """;
         UUID sessao = UUID.randomUUID();
-        assertThat(adapter.sugerir(" arroz ", sessao)).containsExactly(new SugestaoLugar("ChIJ_teste", "Restaurante de teste"));
+        // E3: nome em cima e rua/bairro embaixo, como no Uber; sem structuredFormat, o texto inteiro vira o nome.
+        assertThat(adapter.sugerir(" arroz ", sessao)).containsExactly(
+                new SugestaoLugar("ChIJ_teste", "Restaurante de teste, Rua Grande, 10 - Centro", "Restaurante de teste",
+                        "Rua Grande, 10 - Centro"),
+                new SugestaoLugar("ChIJ_sem_formato", "Só o texto", "Só o texto", null));
         assertThat(metodo).isEqualTo("POST");
         assertThat(uri.toString()).isEqualTo("/v1/places:autocomplete");
         assertThat(chave).isEqualTo("chave-ficticia");
-        assertThat(mascara).isEqualTo(GooglePlacesAdapter.AUTOCOMPLETE_MASK).doesNotContain("*", "photos", "reviews", "rating");
+        assertThat(mascara).isEqualTo(GooglePlacesAdapter.AUTOCOMPLETE_MASK).doesNotContain("*", "photos", "reviews", "rating")
+                .contains("structuredFormat");
         var body = json.readTree(corpo);
         assertThat(body.path("input").asString()).isEqualTo("arroz");
         assertThat(body.path("sessionToken").asString()).isEqualTo(sessao.toString());
