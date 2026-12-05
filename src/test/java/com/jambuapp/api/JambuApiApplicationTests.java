@@ -1541,10 +1541,20 @@ class JambuApiApplicationTests {
         var usuario = conta();
         String token = auth.login(new LoginRequest(usuario.username(), SENHA)).token();
         UUID sessaoPlaces = UUID.randomUUID();
+        places.sugestoes = List.of(new SugestaoLugar("ChIJ_http", "Arroz da Casa, Rua Grande, Centro", "Arroz da Casa",
+                "Rua Grande, Centro"));
         var sugestoes = http("GET", "/api/restaurantes?termo=arroz&tokenSessao=" + sessaoPlaces, token, null, null);
+        places.sugestoes = PlacesSimulado.SUGESTOES_PADRAO;
         assertThat(sugestoes.statusCode()).isEqualTo(200);
         assertThat(sugestoes.headers().firstValue("Cache-Control")).hasValue("no-store");
         assertThat(places.ultimoToken).isEqualTo(sessaoPlaces);
+        // E3: lista única; a linha do Google traz nome em cima e rua/bairro embaixo.
+        var resultados = json.readTree(sugestoes.body()).path("resultados");
+        var google = resultados.get(resultados.size() - 1);
+        assertThat(google.path("tipo").asString()).isEqualTo("GOOGLE");
+        assertThat(google.path("nome").asString()).isEqualTo("Arroz da Casa");
+        assertThat(google.path("endereco").asString()).isEqualTo("Rua Grande, Centro");
+        assertThat(google.path("googlePlaceId").asString()).isEqualTo("ChIJ_http");
         String placeId = "http_" + UUID.randomUUID();
         String corpo = json.writeValueAsString(new SelecionarRestauranteRequest(placeId, sessaoPlaces));
         assertThat(http("POST", "/api/restaurantes/selecoes", token, corpo.substring(0, corpo.length() - 1) + ",\"nome\":\"Nome forjado\"}", null).statusCode()).isEqualTo(400);
@@ -2232,9 +2242,12 @@ class JambuApiApplicationTests {
         volatile boolean falhar;
         final AtomicInteger chamadas = new AtomicInteger();
         volatile UUID ultimoToken;
+        static final List<SugestaoLugar> SUGESTOES_PADRAO =
+                List.of(new SugestaoLugar("teste_sugestao", "Nome externo simulado", "Nome externo simulado", null));
+        volatile List<SugestaoLugar> sugestoes = SUGESTOES_PADRAO;
         @Override public List<SugestaoLugar> sugerir(String termo, UUID token) {
             verificar(token);
-            return List.of(new SugestaoLugar("teste_sugestao", "Nome externo simulado"));
+            return sugestoes;
         }
         @Override public DadosLugar consultar(String id, UUID token) {
             verificar(token);

@@ -7,6 +7,8 @@ import jakarta.persistence.LockModeType;
 
 public interface RestauranteRepository extends JpaRepository<Restaurante, UUID> {
     Optional<Restaurante> findByGooglePlaceId(String googlePlaceId);
+    /** E3: restaurantes já ligados às sugestões do Google (uma consulta para a lista inteira). */
+    List<Restaurante> findByGooglePlaceIdIn(Collection<String> googlePlaceIds);
     Optional<Restaurante> findByOvertureId(String overtureId);
     @Lock(LockModeType.PESSIMISTIC_READ)
     @Query("select r from Restaurante r where r.id = :id")
