@@ -67,7 +67,7 @@ try {
     if ($cadastroRestaurante.situacao -ne 'CRIADO') { throw 'O cadastro local não concluiu.' }
     $restauranteIdSmoke = $cadastroRestaurante.restaurante.id
     $termo = [Uri]::EscapeDataString($nomeRestaurante)
-    # E3: lista única; com o Google desativado, o catálogo local continua vindo primeiro e dá para adicionar.
+    # E3/E4: nome inteiro = 1 forte (< 3), então a busca tenta o Google; desativado, o catálogo vem primeiro e dá para adicionar.
     $busca = Invoke-RestMethod "$base/api/restaurantes?termo=$termo" -Headers $headers
     if ($busca.estadoExterno -ne 'DESATIVADO' -or $busca.resultados[0].tipo -ne 'JAMBU' -or
             $busca.resultados[0].restaurante.id -ne $restauranteIdSmoke -or -not $busca.podeAdicionar) {

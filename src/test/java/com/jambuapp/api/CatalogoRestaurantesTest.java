@@ -34,6 +34,7 @@ class CatalogoRestaurantesTest {
     @Autowired CadastroRestauranteService cadastros;
     @Autowired RestauranteService service;
     @Autowired RestauranteRepository restaurantes;
+    @Autowired RestauranteLocalService local;
     @Autowired MealService meals;
     @Autowired RevisaoRestauranteService revisao;
     @Autowired ImportacaoOvertureService importacao;
@@ -73,6 +74,149 @@ class CatalogoRestaurantesTest {
                 """, REVISOR);
     }
     @AfterEach void restaurar() { places.falhar = false; }
+
+    // E4: forte = bate o que foi digitado (todas as palavras como início de palavra no nome, no nome + bairro ou
+    // no prato, ou nome exato); fraca = só parecido por trigramas (erro de digitação).
+    private String sufixo() { return "s" + UUID.randomUUID().toString().replace("-", "").substring(0, 8); }
+    private static final java.util.concurrent.atomic.AtomicInteger PONTO = new java.util.concurrent.atomic.AtomicInteger();
+    /** Cada um num ponto ~700 m do outro: nomes parecidos no mesmo ponto viram "já existe um parecido perto". */
+    private CadastroRestauranteResponse cadastrarSeparado(String nome) {
+        int i = PONTO.getAndIncrement();
+        return cadastros.cadastrar(autor, UUID.randomUUID().toString(),
+                manual(nome, -2.505 - (i % 8) * 0.0065, -44.215 - (i / 8 % 8) * 0.0065, Set.of()));
+    }
+
+    @Test void nomeInteiroEscondeQuemSoDivideUmaPalavra() {
+        String s = sufixo();
+        var mister = cadastrarSeparado("Mister Burger " + s);
+        var castelo = cadastrarSeparado("Castelo Burger " + s);
+        cadastrarSeparado("Broder Burger " + s);
+        var busca = local.buscar("mister burger " + s);
+        assertThat(busca.fortes()).extracting(RestauranteResumo::id).containsExactly(mister.restaurante().id());
+        assertThat(busca.fracas()).extracting(RestauranteResumo::id).contains(castelo.restaurante().id())
+                .doesNotContain(mister.restaurante().id());
+    }
+
+    @Test void erroDeDigitacaoViraFraca() {
+        String s = sufixo();
+        var night = cadastrarSeparado("Burger Night " + s);
+        var busca = local.buscar("burguer nigth " + s);
+        assertThat(busca.fortes()).isEmpty();
+        assertThat(busca.fracas()).extracting(RestauranteResumo::id).contains(night.restaurante().id());
+    }
+
+    @Test void nomeMaisBairroEPratoSaoFortes() {
+        String s = sufixo();
+        var coisas = cadastros.cadastrar(autor, UUID.randomUUID().toString(), manual("Coisas " + s, -2.4990, -44.2410, Set.of()));
+        assertThat(coisas.restaurante().bairro()).isEqualTo("Cohajap");
+        assertThat(local.buscar("coisas " + s + " cohajap").fortes()).extracting(RestauranteResumo::id)
+                .containsExactly(coisas.restaurante().id());
+        var casa = cadastrarSeparado("Casa Paraense " + s);
+        meals.publicar(autor, UUID.randomUUID().toString(), new MealRequest(casa.restaurante().id(),
+                List.of(new DishRequest(null, "Tacacá " + s, new BigDecimal("4.5"), foto(autor))), null, null, null, null));
+        assertThat(local.buscar("tacaca " + s).fortes()).extracting(RestauranteResumo::id).containsExactly(casa.restaurante().id());
+    }
+
+    @Test void acentoEMaiusculaContamComoForte() {
+        String s = sufixo();
+        var mister = cadastrarSeparado("Mister Burger " + s);
+        assertThat(local.buscar("MISTER Búrger " + s.toUpperCase()).fortes()).extracting(RestauranteResumo::id)
+                .containsExactly(mister.restaurante().id());
+    }
+
+    @Test void fracasNoMaximoCinco() {
+        String s = sufixo();
+        for (int i = 0; i < 7; i++) {
+            if (i == 5) clock.agora = clock.agora.plusSeconds(86400); // limite de 5 cadastros por pessoa por dia
+            cadastrarSeparado("Zeta Burger " + s + " " + (char) ('a' + i));
+        }
+        var busca = local.buscar("zetaa burger " + s);
+        assertThat(busca.fortes()).isEmpty();
+        assertThat(busca.fracas()).hasSize(5);
+    }
+
+    @Test void tresFortesNaoChamamOGoogleEOferecemOLink() {
+        String s = sufixo();
+        for (String filial : List.of("anil", "calhau", "centro")) cadastrarSeparado("Bob Burgers " + s + " " + filial);
+        int antes = places.chamadas.get();
+        var busca = service.buscar("bob burgers " + s, null, false, autor);
+        assertThat(busca.resultados()).hasSize(3).extracting(ResultadoBusca::tipo).containsOnly(TipoResultadoBusca.JAMBU);
+        assertThat(busca.estadoExterno()).isEqualTo("NAO_SOLICITADO");
+        assertThat(busca.podeVerMais()).isTrue();
+        assertThat(places.chamadas.get()).isEqualTo(antes);
+        // O link "Buscar no Google Maps" força o Google para o mesmo termo.
+        var noGoogle = service.buscar("bob burgers " + s, busca.tokenSessao(), true, autor);
+        assertThat(noGoogle.estadoExterno()).isEqualTo("DISPONIVEL");
+        assertThat(places.chamadas.get()).isEqualTo(antes + 1);
+    }
+
+    @Test void umaForteChamaOGoogleLogoDepois() {
+        // A print de 05/12: "mister burger" achava 15 burgers antes do Google.
+        String s = sufixo();
+        var mister = cadastrarSeparado("Mister Burger " + s);
+        cadastrarSeparado("Castelo Burger " + s);
+        cadastrarSeparado("Broder Burger " + s);
+        var busca = service.buscar("mister burger " + s, null, false, autor);
+        assertThat(busca.resultados()).extracting(ResultadoBusca::tipo)
+                .containsExactly(TipoResultadoBusca.JAMBU, TipoResultadoBusca.GOOGLE);
+        assertThat(busca.resultados().get(0).restaurante().id()).isEqualTo(mister.restaurante().id());
+        assertThat(busca.locais()).extracting(RestauranteResumo::id).containsExactly(mister.restaurante().id());
+    }
+
+    @Test void termoDeDuasLetrasNuncaChamaOGoogle() {
+        int antes = places.chamadas.get();
+        assertThat(service.buscar("mi", null, false, autor).estadoExterno()).isEqualTo("TERMO_CURTO");
+        var pedindo = service.buscar("mi", null, true, autor);
+        assertThat(pedindo.estadoExterno()).isEqualTo("TERMO_CURTO");
+        assertThat(pedindo.podeVerMais()).isFalse();
+        assertThat(places.chamadas.get()).isEqualTo(antes);
+    }
+
+    @Test void googleIndisponivelSemForteMostraAsFracas() {
+        String s = sufixo();
+        var night = cadastrarSeparado("Burger Night " + s);
+        places.falhar = true;
+        var busca = service.buscar("burguer nigth " + s, null, false, autor);
+        assertThat(busca.estadoExterno()).isEqualTo("INDISPONIVEL");
+        assertThat(busca.resultados()).extracting(r -> r.restaurante().id()).contains(night.restaurante().id());
+        assertThat(busca.resultados()).extracting(ResultadoBusca::tipo).containsOnly(TipoResultadoBusca.JAMBU);
+    }
+
+    @Test void limiteDiarioSemForteMostraAsFracas() {
+        String s = sufixo();
+        var night = cadastrarSeparado("Burger Night " + s);
+        for (int i = 0; i < 30; i++) {
+            clock.agora = clock.agora.plusSeconds(2);
+            service.buscar("sem local " + UUID.randomUUID(), null, false, autor);
+        }
+        clock.agora = clock.agora.plusSeconds(2);
+        var busca = service.buscar("burguer nigth " + s, null, false, autor);
+        assertThat(busca.estadoExterno()).isEqualTo("LIMITE_DIARIO");
+        assertThat(busca.resultados()).extracting(r -> r.restaurante().id()).contains(night.restaurante().id());
+    }
+
+    @Test void restauranteAntigoSemNomeAchadoPeloPratoNaoQuebraABusca() {
+        // LEGADO/GOOGLE_PLACES podem não ter nome: a força não pode virar null (quebraria a busca inteira).
+        String s = sufixo();
+        UUID semNome = UUID.randomUUID();
+        jdbc.update("""
+                insert into restaurantes(id, google_place_id, places_validado_em, origem, latitude, longitude)
+                values (?, ?, ?, 'GOOGLE_PLACES', -2.52, -44.26)""", semNome, "teste_" + semNome,
+                java.sql.Timestamp.from(clock.instant()));
+        meals.publicar(autor, UUID.randomUUID().toString(), new MealRequest(semNome,
+                List.of(new DishRequest(null, "Tacacazinho " + s, new BigDecimal("4"), foto(autor))), null, null, null, null));
+        var busca = local.buscar("tacacasinho " + s);
+        assertThat(busca.fracas()).extracting(RestauranteResumo::id).contains(semNome);
+    }
+
+    @Test void nomeLongoMaisBairroEForte() {
+        String s = sufixo();
+        var coisas = cadastros.cadastrar(autor, UUID.randomUUID().toString(),
+                manual("Restaurante Coisas da Terra Maranhense " + s, -2.4990, -44.2410, Set.of()));
+        assertThat(coisas.restaurante().bairro()).isEqualTo("Cohajap");
+        assertThat(local.buscar("coisas " + s + " cohajap").fortes()).extracting(RestauranteResumo::id)
+                .containsExactly(coisas.restaurante().id());
+    }
 
     @Test void jambuEGoogleNaMesmaRespostaSemVerMais() {
         // E3: uma lista só, Jambu primeiro; o Google entra junto a partir de 3 letras, sem "ver mais".

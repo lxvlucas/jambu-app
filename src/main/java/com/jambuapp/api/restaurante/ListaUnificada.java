@@ -7,37 +7,42 @@ import com.jambuapp.api.restaurante.places.SugestaoLugar;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Junta o catálogo e o Google numa lista só (E3), sem banco nem HTTP: o Jambu vem primeiro, na ordem da busca local;
- * a sugestão do Google cujo place_id já está ligado a um restaurante nosso vira esse restaurante (no fim do grupo do
- * Jambu, se ainda não estava na lista) e nunca aparece repetida; ligada a um restaurante rejeitado, some (escolhê-la
- * daria 409); o resto do Google vem depois, na ordem do Google.
+ * Junta o catálogo e o Google numa lista só (E3/E4), sem banco nem HTTP. Ordem: fortes do catálogo (batem o que foi
+ * digitado) → restaurantes nossos que o Google confirmou pelo place_id (contam como fortes; uma fraca confirmada sobe)
+ * → sugestões do Google ainda não cadastradas → fracas (só parecidas), e estas só quando não há nenhuma forte.
+ * Sugestão ligada a um restaurante rejeitado some (escolhê-la daria 409); nada aparece repetido.
  */
 final class ListaUnificada {
     private ListaUnificada() {}
 
     /**
-     * @param catalogo        resultado da busca local, já com nota média
+     * @param fortes          busca local que bate o termo, já com nota média
+     * @param fracas          busca local só parecida (erro de digitação), já com nota média
      * @param ligadosAoGoogle restaurantes nossos (rejeitados inclusive) cujo place_id apareceu nas sugestões
      * @param google          sugestões do autocomplete
      */
-    static List<ResultadoBusca> montar(List<RestauranteResumido> catalogo, List<RestauranteResumido> ligadosAoGoogle,
-            List<SugestaoLugar> google) {
-        Map<String, RestauranteResumido> porPlaceId = Stream.concat(catalogo.stream(), ligadosAoGoogle.stream())
+    static List<ResultadoBusca> montar(List<RestauranteResumido> fortes, List<RestauranteResumido> fracas,
+            List<RestauranteResumido> ligadosAoGoogle, List<SugestaoLugar> google) {
+        Map<String, RestauranteResumido> porPlaceId = Stream.of(fortes, fracas, ligadosAoGoogle).flatMap(List::stream)
                 .filter(r -> r.restaurante().googlePlaceId() != null)
                 .collect(Collectors.toMap(r -> r.restaurante().googlePlaceId(), r -> r, (primeiro, outro) -> primeiro));
         Set<UUID> naLista = new HashSet<>();
-        List<ResultadoBusca> jambu = new ArrayList<>();
+        List<ResultadoBusca> lista = new ArrayList<>();
         List<ResultadoBusca> externos = new ArrayList<>();
-        for (var r : catalogo)
-            if (naLista.add(r.restaurante().id())) jambu.add(doJambu(r));
+        for (var r : fortes)
+            if (naLista.add(r.restaurante().id())) lista.add(doJambu(r));
         for (var sugestao : google) {
             var ligado = porPlaceId.get(sugestao.googlePlaceId());
             if (ligado == null) externos.add(doGoogle(sugestao));
             else if (ligado.restaurante().situacao() != SituacaoRestaurante.REJEITADO && naLista.add(ligado.restaurante().id()))
-                jambu.add(doJambu(ligado, sugestao));
+                lista.add(doJambu(ligado, sugestao));
         }
-        jambu.addAll(externos);
-        return List.copyOf(jambu);
+        boolean semForte = lista.isEmpty();
+        lista.addAll(externos);
+        if (semForte)
+            for (var r : fracas)
+                if (naLista.add(r.restaurante().id())) lista.add(doJambu(r));
+        return List.copyOf(lista);
     }
 
     private static ResultadoBusca doJambu(RestauranteResumido r) {

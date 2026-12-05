@@ -36,37 +36,50 @@ public class RestauranteService {
     public SugestoesRestaurantesResponse buscar(String termo, UUID tokenSessao) {
         return buscar(termo, tokenSessao, false, null);
     }
+    /** Com menos que isso de resultados fortes no catálogo, a busca também pergunta ao Google (E4). */
+    static final int FORTES_SEM_GOOGLE = 3;
+    /**
+     * Busca de restaurantes (E3/E4): catálogo primeiro; o Google só entra com 3+ letras e quando o catálogo traz menos
+     * de {@value #FORTES_SEM_GOOGLE} fortes, ou quando a pessoa pede ({@code ampliar}, o "Buscar no Google Maps").
+     * Assim, quanto mais restaurantes no catálogo, menos chamadas pagas ao Google.
+     */
     public SugestoesRestaurantesResponse buscar(String termo, UUID tokenSessao, boolean ampliar, UUID usuarioId) {
         if (termo == null || termo.strip().length() < 2 || termo.length() > 100
                 || NomesRestaurantes.normalizar(termo).length() < 2)
             throw RegraNegocioException.invalido("Informe termo de 2 a 100 caracteres.");
         UUID sessao = tokenSessao == null ? UUID.randomUUID() : tokenSessao;
-        var locais = local.buscar(termo);
-        if (locais.isEmpty()) semResultado.registrar(termo);
-        // E3: o Google entra na mesma resposta a partir de 3 letras (a busca local já roda com 2). "ampliar" só
-        // existe para o app antigo até a E4 e não muda nada: o limite por pessoa segura a repetição.
+        var busca = local.buscar(termo);
+        if (busca.vazia()) semResultado.registrar(termo);
         if (NomesRestaurantes.normalizar(termo).length() < 3)
-            return resposta(locais, List.of(), "TERMO_CURTO", false, sessao, null);
+            return resposta(busca, List.of(), "TERMO_CURTO", false, sessao, null);
+        if (!ampliar && busca.fortes().size() >= FORTES_SEM_GOOGLE)
+            return resposta(busca, List.of(), "NAO_SOLICITADO", true, sessao, null);
         String bloqueio = usuarioId == null ? null : cota.verificarBusca(usuarioId);
-        if (bloqueio != null) return resposta(locais, List.of(), bloqueio, !"LIMITE_DIARIO".equals(bloqueio), sessao, null);
+        if (bloqueio != null) return resposta(busca, List.of(), bloqueio, !"LIMITE_DIARIO".equals(bloqueio), sessao, null);
         List<SugestaoLugar> externos;
         try {
             externos = places.sugerir(termo.strip(), sessao);
         } catch (PlacesException ex) {
-            return resposta(locais, List.of(), ex.estado(), false, sessao, null);
+            return resposta(busca, List.of(), ex.estado(), false, sessao, null);
         }
-        return resposta(locais, externos, externos.isEmpty() ? "SEM_RESULTADOS" : "DISPONIVEL", false, sessao, "Google Maps");
+        return resposta(busca, externos, externos.isEmpty() ? "SEM_RESULTADOS" : "DISPONIVEL", false, sessao, "Google Maps");
     }
-    /** Lista única (Jambu com nota, depois Google sem os lugares já cadastrados) e as listas antigas do app. */
-    private SugestoesRestaurantesResponse resposta(List<RestauranteResumo> locais, List<SugestaoLugar> externos,
+    /** Lista única (ver {@link ListaUnificada}) e as listas antigas do app (até o APK novo estar com todos). */
+    private SugestoesRestaurantesResponse resposta(BuscaLocal busca, List<SugestaoLugar> externos,
             String estado, boolean podeVerMais, UUID sessao, @Nullable String atribuicao) {
         var ligados = local.ligadosAoGoogle(externos.stream().map(SugestaoLugar::googlePlaceId).toList());
-        var comNotas = local.comNotas(Stream.concat(locais.stream(), ligados.stream()).toList());
-        var resultados = ListaUnificada.montar(comNotas.subList(0, locais.size()),
-                comNotas.subList(locais.size(), comNotas.size()), externos);
-        // App antigo: "itens" são as mesmas sugestões que sobraram como GOOGLE na lista única.
+        var comNotas = local.comNotas(Stream.of(busca.fortes(), busca.fracas(), ligados).flatMap(List::stream).toList());
+        int fimFortes = busca.fortes().size();
+        int fimFracas = fimFortes + busca.fracas().size();
+        var resultados = ListaUnificada.montar(comNotas.subList(0, fimFortes), comNotas.subList(fimFortes, fimFracas),
+                comNotas.subList(fimFracas, comNotas.size()), externos);
+        // App antigo: "locais" são os do Jambu que a lista mostra; "itens", as sugestões que sobraram como GOOGLE.
+        List<RestauranteResumo> locais = new ArrayList<>();
         Set<String> sobraram = new HashSet<>();
-        resultados.forEach(r -> { if (r.tipo() == TipoResultadoBusca.GOOGLE) sobraram.add(r.googlePlaceId()); });
+        for (var r : resultados) {
+            if (r.tipo() == TipoResultadoBusca.JAMBU) locais.add(r.restaurante());
+            else sobraram.add(r.googlePlaceId());
+        }
         var itens = externos.stream().filter(s -> sobraram.contains(s.googlePlaceId())).toList();
         return new SugestoesRestaurantesResponse(resultados, locais, itens, estado, podeVerMais, true, sessao, atribuicao);
     }
