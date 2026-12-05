@@ -15,7 +15,7 @@ class ListaUnificadaTest {
         var aka = resumido("Aka Sushi", "Av. Litorânea, 8", "Calhau", null, new BigDecimal("4.50"), 3);
         var google = new SugestaoLugar("ChIJ_outro", "Akatsuki, Rua Grande, Centro", "Akatsuki", "Rua Grande, Centro");
 
-        var lista = ListaUnificada.montar(List.of(aka), List.of(), List.of(google));
+        var lista = ListaUnificada.montar(List.of(aka), List.of(), List.of(), List.of(google));
 
         assertThat(lista).extracting(ResultadoBusca::tipo).containsExactly(TipoResultadoBusca.JAMBU, TipoResultadoBusca.GOOGLE);
         var jambu = lista.get(0);
@@ -37,7 +37,7 @@ class ListaUnificadaTest {
         var aka = resumido("Aka Sushi", null, "Calhau", "ChIJ_aka", null, 0);
         var mesmo = new SugestaoLugar("ChIJ_aka", "Aka Sushi, Calhau", "Aka Sushi", "Calhau");
 
-        var lista = ListaUnificada.montar(List.of(aka), List.of(aka), List.of(mesmo));
+        var lista = ListaUnificada.montar(List.of(aka), List.of(), List.of(aka), List.of(mesmo));
 
         assertThat(lista).hasSize(1);
         assertThat(lista.get(0).tipo()).isEqualTo(TipoResultadoBusca.JAMBU);
@@ -51,7 +51,7 @@ class ListaUnificadaTest {
         var sugestaoLigada = new SugestaoLugar("ChIJ_acai", "Açaí do Ponto, Centro", "Açaí do Ponto", "Centro");
         var nova = new SugestaoLugar("ChIJ_novo", "Akaya, Renascença", "Akaya", "Renascença");
 
-        var lista = ListaUnificada.montar(List.of(achado), List.of(ligado), List.of(sugestaoLigada, nova));
+        var lista = ListaUnificada.montar(List.of(achado), List.of(), List.of(ligado), List.of(sugestaoLigada, nova));
 
         assertThat(lista).extracting(ResultadoBusca::nome).containsExactly("Aka Sushi", "Ponto do Açaí", "Akaya");
         assertThat(lista).extracting(ResultadoBusca::tipo)
@@ -63,7 +63,7 @@ class ListaUnificadaTest {
     @Test
     void semGoogleFicaSoOCatalogo() {
         var aka = resumido("Aka Sushi", "Av. Litorânea, 8", null, null, null, 0);
-        assertThat(ListaUnificada.montar(List.of(aka), List.of(), List.of()))
+        assertThat(ListaUnificada.montar(List.of(aka), List.of(), List.of(), List.of()))
                 .extracting(ResultadoBusca::endereco).containsExactly("Av. Litorânea, 8");
     }
 
@@ -73,7 +73,7 @@ class ListaUnificadaTest {
         var rejeitado = resumido("Lugar fechado", null, null, "ChIJ_fechado", null, 0, SituacaoRestaurante.REJEITADO);
         var sugestao = new SugestaoLugar("ChIJ_fechado", "Lugar fechado, Centro", "Lugar fechado", "Centro");
 
-        assertThat(ListaUnificada.montar(List.of(), List.of(rejeitado), List.of(sugestao))).isEmpty();
+        assertThat(ListaUnificada.montar(List.of(), List.of(), List.of(rejeitado), List.of(sugestao))).isEmpty();
     }
 
     @Test
@@ -82,11 +82,48 @@ class ListaUnificadaTest {
         var semNome = resumido(null, null, null, "ChIJ_sem_nome", null, 0);
         var sugestao = new SugestaoLugar("ChIJ_sem_nome", "Aka Sushi, Calhau", "Aka Sushi", "Calhau");
 
-        var item = ListaUnificada.montar(List.of(), List.of(semNome), List.of(sugestao)).get(0);
+        var item = ListaUnificada.montar(List.of(), List.of(), List.of(semNome), List.of(sugestao)).get(0);
 
         assertThat(item.tipo()).isEqualTo(TipoResultadoBusca.JAMBU);
         assertThat(item.nome()).isEqualTo("Aka Sushi");
         assertThat(item.endereco()).isEqualTo("Calhau");
+    }
+
+    // E4: fortes → ligados ao Google → Google → fracas (só sem nenhuma forte).
+    @Test
+    void fortesDepoisGoogleESemFracasQuandoHaForte() {
+        var mister = resumido("Mister Burger", null, "Parque Shalom", null, null, 0);
+        var castelo = resumido("Castelo Burger", null, "Monte Castelo", null, null, 0);
+        var google = new SugestaoLugar("ChIJ_mister", "Mister Burger, Av. dos Holandeses", "Mister Burger", "Av. dos Holandeses");
+
+        var lista = ListaUnificada.montar(List.of(mister), List.of(castelo), List.of(), List.of(google));
+
+        assertThat(lista).extracting(ResultadoBusca::nome).containsExactly("Mister Burger", "Mister Burger");
+        assertThat(lista).extracting(ResultadoBusca::tipo).containsExactly(TipoResultadoBusca.JAMBU, TipoResultadoBusca.GOOGLE);
+    }
+
+    @Test
+    void semForteAsFracasVemDepoisDoGoogle() {
+        var night = resumido("Burger Night", null, "Calhau", null, null, 0);
+        var google = new SugestaoLugar("ChIJ_outro", "Burger Nite, Centro", "Burger Nite", "Centro");
+
+        var lista = ListaUnificada.montar(List.of(), List.of(night), List.of(), List.of(google));
+
+        assertThat(lista).extracting(ResultadoBusca::nome).containsExactly("Burger Nite", "Burger Night");
+        assertThat(lista).extracting(ResultadoBusca::tipo).containsExactly(TipoResultadoBusca.GOOGLE, TipoResultadoBusca.JAMBU);
+    }
+
+    @Test
+    void fracaConfirmadaPeloGoogleSobeParaForte() {
+        var night = resumido("Burger Night", null, "Calhau", "ChIJ_night", null, 0);
+        var outra = resumido("Burguer Nit", null, "Centro", null, null, 0);
+        var google = new SugestaoLugar("ChIJ_night", "Burger Night, Calhau", "Burger Night", "Calhau");
+
+        var lista = ListaUnificada.montar(List.of(), List.of(night, outra), List.of(), List.of(google));
+
+        // A confirmada vira forte; com uma forte, as outras fracas somem.
+        assertThat(lista).extracting(ResultadoBusca::nome).containsExactly("Burger Night");
+        assertThat(lista.get(0).tipo()).isEqualTo(TipoResultadoBusca.JAMBU);
     }
 
     private static RestauranteResumido resumido(String nome, String endereco, String bairro, String googlePlaceId,

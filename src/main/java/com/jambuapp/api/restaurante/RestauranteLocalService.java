@@ -40,11 +40,23 @@ public class RestauranteLocalService {
                     e == null ? 0 : e.getQuantidade());
         }).toList();
     }
-    public List<RestauranteResumo> buscar(String termo) {
+    /** Busca no catálogo separada em fortes e fracas (no máximo 5), na ordem da consulta. */
+    public BuscaLocal buscar(String termo) {
         String normalizado = NomesRestaurantes.normalizar(termo);
-        if (normalizado.isEmpty()) return List.of();
-        return restaurantes.buscar(normalizado, normalizado + "%", NomesRestaurantes.consultaPrefixos(normalizado))
-                .stream().map(RestauranteResumo::de).toList();
+        if (normalizado.isEmpty()) return new BuscaLocal(List.of(), List.of());
+        var candidatos = restaurantes.buscarCandidatos(normalizado, normalizado + "%", NomesRestaurantes.consultaPrefixos(normalizado));
+        Map<UUID, Restaurante> porId = new HashMap<>();
+        restaurantes.findAllById(candidatos.stream().map(RestauranteRepository.CandidatoBusca::getId).toList())
+                .forEach(r -> porId.put(r.getId(), r));
+        List<RestauranteResumo> fortes = new ArrayList<>();
+        List<RestauranteResumo> fracas = new ArrayList<>();
+        for (var c : candidatos) {
+            var r = porId.get(c.getId());
+            if (r == null) continue;
+            if (c.getForte()) fortes.add(RestauranteResumo.de(r));
+            else if (fracas.size() < BuscaLocal.MAXIMO_FRACAS) fracas.add(RestauranteResumo.de(r));
+        }
+        return new BuscaLocal(List.copyOf(fortes), List.copyOf(fracas));
     }
     /**
      * "Você está aqui?" (T11, P-08): até 10 lugares em 150 m do ponto; sem nenhum, amplia para 500 m. Só o banco,
