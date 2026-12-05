@@ -54,7 +54,7 @@ public class RestauranteService {
             return new SugestoesRestaurantesResponse(locais, externos,
                     externos.isEmpty() ? "SEM_RESULTADOS" : "DISPONIVEL", false, true, sessao, "Google Maps");
         } catch (PlacesException ex) {
-            return new SugestoesRestaurantesResponse(locais, List.of(), estadoDaFalha(ex), false, true, sessao, null);
+            return new SugestoesRestaurantesResponse(locais, List.of(), ex.estado(), false, true, sessao, null);
         }
     }
     /** Compatibilidade: referências Google já existentes são reutilizadas sem HTTP. */
@@ -92,28 +92,21 @@ public class RestauranteService {
     }
     public void exigirExistente(UUID id) { local.exigirExistente(id); }
     /**
-     * Endereço curto do ponto confirmado no mapa (miniatura de "Adicionar restaurante"). Só para exibir: o texto do
+     * Endereço do ponto confirmado no mapa (rua e região em "Adicionar restaurante"). Só para exibir: o texto do
      * Google não é guardado. Usa o mesmo limite por pessoa da busca no Google e a mesma cota diária.
      */
     public EnderecoPontoResponse enderecoDoPonto(UUID usuarioId, double latitude, double longitude) {
-        if (!area.contem(latitude, longitude)) return new EnderecoPontoResponse(null, "FORA_DA_AREA", null);
+        if (!area.contem(latitude, longitude)) return EnderecoPontoResponse.sem("FORA_DA_AREA");
         String bloqueio = cota.verificarBusca(usuarioId);
-        if (bloqueio != null) return new EnderecoPontoResponse(null, bloqueio, null);
+        if (bloqueio != null) return EnderecoPontoResponse.sem(bloqueio);
         try {
-            String endereco = geocodificador.endereco(latitude, longitude);
+            var endereco = geocodificador.endereco(latitude, longitude);
             return endereco == null
-                    ? new EnderecoPontoResponse(null, "SEM_RESULTADOS", null)
-                    : new EnderecoPontoResponse(endereco, "DISPONIVEL", "Google Maps");
+                    ? EnderecoPontoResponse.sem("SEM_RESULTADOS")
+                    : new EnderecoPontoResponse(endereco.rua(), endereco.regiao(), "DISPONIVEL", "Google Maps");
         } catch (PlacesException ex) {
-            return new EnderecoPontoResponse(null, estadoDaFalha(ex), null);
+            return EnderecoPontoResponse.sem(ex.estado());
         }
-    }
-    private static String estadoDaFalha(PlacesException ex) {
-        return switch (ex.getCodigo()) {
-            case "places_cota_esgotada" -> "COTA_ESGOTADA";
-            case "places_nao_configurado" -> "DESATIVADO";
-            default -> "INDISPONIVEL";
-        };
     }
     /** "Você está aqui?" nunca consulta o Google. */
     public RestaurantesProximosResponse proximos(double latitude, double longitude) {

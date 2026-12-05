@@ -45,6 +45,8 @@ class CatalogoRestaurantesTest {
     @Autowired AreaCatalogo area;
     @Autowired JambuApiApplicationTests.PlacesSimulado places;
     @Autowired JambuApiApplicationTests.GeocodificadorSimulado geocodificador;
+    @Autowired JambuApiApplicationTests.EnderecosSimulado google;
+    @Autowired BuscaEnderecoService enderecos;
     @Autowired JambuApiApplicationTests.RelogioTeste clock;
     @LocalServerPort int porta;
     UUID autor;
@@ -56,6 +58,10 @@ class CatalogoRestaurantesTest {
         geocodificador.endereco = null;
         geocodificador.ultimoPonto = null;
         geocodificador.chamadas.set(0);
+        google.falhar = false;
+        google.sugestoes = List.of();
+        google.local = new Coordenada(-2.4931, -44.2468);
+        google.chamadas.set(0);
         clock.agora = Instant.parse("2026-10-22T15:00:00Z");
         String nome = "cat_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
         autor = auth.cadastrar(new CadastroRequest(nome, nome + "@example.test", "Pessoa de teste", SENHA)).id();
@@ -708,16 +714,17 @@ class CatalogoRestaurantesTest {
     }
 
     @Test void enderecoDoPontoVemDoGoogleSoParaExibir() {
-        geocodificador.endereco = "Av. Litorânea, 8 - Quintas do Calhau";
+        geocodificador.endereco = new EnderecoCurto("Av. Litorânea, 8", "Quintas do Calhau, São Luís");
         var r = service.enderecoDoPonto(autor, -2.4931, -44.2468);
-        assertThat(r.endereco()).isEqualTo("Av. Litorânea, 8 - Quintas do Calhau");
+        assertThat(r.rua()).isEqualTo("Av. Litorânea, 8");
+        assertThat(r.regiao()).isEqualTo("Quintas do Calhau, São Luís");
         assertThat(r.estado()).isEqualTo("DISPONIVEL");
         assertThat(r.atribuicao()).isEqualTo("Google Maps");
         assertThat(geocodificador.ultimoPonto).containsExactly(-2.4931, -44.2468);
         // Segunda consulta no mesmo segundo: espera (mesmo limite por pessoa da busca no Google).
         var rapida = service.enderecoDoPonto(autor, -2.4931, -44.2468);
         assertThat(rapida.estado()).isEqualTo("AGUARDE");
-        assertThat(rapida.endereco()).isNull();
+        assertThat(rapida.rua()).isNull();
         assertThat(geocodificador.chamadas.get()).isEqualTo(1);
         // Ponto sem rua nem bairro no Google: sem endereço, sem atribuição.
         clock.agora = clock.agora.plusSeconds(2);
@@ -734,7 +741,8 @@ class CatalogoRestaurantesTest {
         geocodificador.falhar = true;
         var falha = service.enderecoDoPonto(autor, -2.4931, -44.2468);
         assertThat(falha.estado()).isEqualTo("INDISPONIVEL");
-        assertThat(falha.endereco()).isNull();
+        assertThat(falha.rua()).isNull();
+        assertThat(falha.regiao()).isNull();
     }
 
     @Test void enderecoPorHttpExigeLoginECoordenadaValidaNoCorpo() throws Exception {
@@ -744,14 +752,89 @@ class CatalogoRestaurantesTest {
         var invalida = http("POST", "/api/restaurantes/enderecos", token, "{\"latitude\":-2.4931,\"longitude\":181}", null);
         assertThat(invalida.statusCode()).isEqualTo(400);
         assertThat(codigo(invalida)).isEqualTo("dados_invalidos");
-        geocodificador.endereco = "Av. Litorânea - Quintas do Calhau";
+        geocodificador.endereco = new EnderecoCurto("Av. Litorânea", "Quintas do Calhau, São Luís");
         var ok = http("POST", "/api/restaurantes/enderecos", token, corpo, null);
         assertThat(ok.statusCode()).isEqualTo(200);
         assertThat(ok.headers().firstValue("Cache-Control")).hasValue("no-store");
         var body = json.readTree(ok.body());
-        assertThat(body.path("endereco").asString()).isEqualTo("Av. Litorânea - Quintas do Calhau");
+        assertThat(body.path("rua").asString()).isEqualTo("Av. Litorânea");
+        assertThat(body.path("regiao").asString()).isEqualTo("Quintas do Calhau, São Luís");
+        assertThat(body.has("endereco")).isFalse();
         assertThat(body.path("estado").asString()).isEqualTo("DISPONIVEL");
         assertThat(body.path("atribuicao").asString()).isEqualTo("Google Maps");
+    }
+
+    @Test void sugestoesDeEnderecoVemDoGoogleSoParaExibir() {
+        UUID sessao = UUID.randomUUID();
+        google.sugestoes = List.of(new SugestaoEndereco("ChIJ_rua", "Avenida Litorânea", "Calhau, São Luís"));
+        var r = enderecos.sugerir(autor, "litoranea", sessao);
+        assertThat(r.sugestoes()).containsExactly(new SugestaoEndereco("ChIJ_rua", "Avenida Litorânea", "Calhau, São Luís"));
+        assertThat(r.estado()).isEqualTo("DISPONIVEL");
+        assertThat(r.atribuicao()).isEqualTo("Google Maps");
+        assertThat(google.ultimoToken).isEqualTo(sessao);
+        // Mesmo limite por pessoa da busca no Google: digitou de novo no mesmo segundo, espera.
+        var rapida = enderecos.sugerir(autor, "litoranea 8", sessao);
+        assertThat(rapida.estado()).isEqualTo("AGUARDE");
+        assertThat(rapida.sugestoes()).isEmpty();
+        assertThat(google.chamadas.get()).isEqualTo(1);
+        clock.agora = clock.agora.plusSeconds(2);
+        google.sugestoes = List.of();
+        var vazio = enderecos.sugerir(autor, "zzzz", sessao);
+        assertThat(vazio.estado()).isEqualTo("SEM_RESULTADOS");
+        assertThat(vazio.atribuicao()).isNull();
+        clock.agora = clock.agora.plusSeconds(2);
+        google.falhar = true;
+        assertThat(enderecos.sugerir(autor, "litoranea", sessao).estado()).isEqualTo("INDISPONIVEL");
+    }
+
+    @Test void localDoEnderecoSoMoveACameraEUsaOLimiteDaBusca() {
+        UUID sessao = UUID.randomUUID();
+        enderecos.sugerir(autor, "litoranea", sessao);
+        // Mesmo limite por pessoa: escolher no mesmo segundo da última busca espera (o app tenta de novo em 1 s).
+        var cedo = enderecos.localizar(autor, "ChIJ_rua", sessao);
+        assertThat(cedo.estado()).isEqualTo("AGUARDE");
+        assertThat(cedo.latitude()).isNull();
+        assertThat(google.chamadas.get()).isEqualTo(1);
+        clock.agora = clock.agora.plusSeconds(2);
+        var r = enderecos.localizar(autor, "ChIJ_rua", sessao);
+        assertThat(r.estado()).isEqualTo("DISPONIVEL");
+        assertThat(r.latitude()).isEqualTo(-2.4931);
+        assertThat(r.longitude()).isEqualTo(-44.2468);
+        assertThat(google.ultimoToken).isEqualTo(sessao);
+        google.local = new Coordenada(-2.0, -44.0);
+        clock.agora = clock.agora.plusSeconds(2);
+        var fora = enderecos.localizar(autor, "ChIJ_longe", sessao);
+        assertThat(fora.estado()).isEqualTo("FORA_DA_AREA");
+        assertThat(fora.latitude()).isNull();
+        google.falhar = true;
+        clock.agora = clock.agora.plusSeconds(2);
+        assertThat(enderecos.localizar(autor, "ChIJ_rua", sessao).estado()).isEqualTo("INDISPONIVEL");
+    }
+
+    @Test void buscaDeEnderecoPorHttpExigeLoginEValidaOCorpo() throws Exception {
+        String token = token(autor);
+        String sessao = UUID.randomUUID().toString();
+        String corpo = "{\"termo\":\"litoranea\",\"tokenSessao\":\"" + sessao + "\"}";
+        assertThat(http("POST", "/api/restaurantes/enderecos/sugestoes", null, corpo, null).statusCode()).isEqualTo(401);
+        var curto = http("POST", "/api/restaurantes/enderecos/sugestoes", token, "{\"termo\":\"ab\",\"tokenSessao\":\"" + sessao + "\"}", null);
+        assertThat(curto.statusCode()).isEqualTo(400);
+        assertThat(codigo(curto)).isEqualTo("dados_invalidos");
+        google.sugestoes = List.of(new SugestaoEndereco("ChIJ_rua", "Avenida Litorânea", null));
+        var ok = http("POST", "/api/restaurantes/enderecos/sugestoes", token, corpo, null);
+        assertThat(ok.statusCode()).isEqualTo(200);
+        assertThat(ok.headers().firstValue("Cache-Control")).hasValue("no-store");
+        var body = json.readTree(ok.body());
+        assertThat(body.path("sugestoes").get(0).path("principal").asString()).isEqualTo("Avenida Litorânea");
+        assertThat(body.path("atribuicao").asString()).isEqualTo("Google Maps");
+        String local = "{\"googlePlaceId\":\"ChIJ_rua\",\"tokenSessao\":\"" + sessao + "\"}";
+        assertThat(http("POST", "/api/restaurantes/enderecos/locais", null, local, null).statusCode()).isEqualTo(401);
+        clock.agora = clock.agora.plusSeconds(2);
+        var invalido = http("POST", "/api/restaurantes/enderecos/locais", token, "{\"googlePlaceId\":\"a b\",\"tokenSessao\":\"" + sessao + "\"}", null);
+        assertThat(invalido.statusCode()).isEqualTo(400);
+        var achou = http("POST", "/api/restaurantes/enderecos/locais", token, local, null);
+        assertThat(achou.statusCode()).isEqualTo(200);
+        assertThat(achou.headers().firstValue("Cache-Control")).hasValue("no-store");
+        assertThat(json.readTree(achou.body()).path("latitude").asDouble()).isEqualTo(-2.4931);
     }
 
     @Test void contratoHttpProtegeCadastroEAdministracao() throws Exception {

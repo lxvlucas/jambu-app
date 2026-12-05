@@ -97,6 +97,55 @@ class GooglePlacesAdapterTest {
         assertThat(retangulo.path("high").path("longitude").asDouble()).isBetween(-44.05, -43.90);
     }
     @Test
+    void sugestoesDeEnderecoNaoFiltramRestauranteEFicamNaArea() {
+        // E2: a pessoa digita rua, bairro ou ponto de referência para mover o mapa; não só restaurantes.
+        resposta = """
+                {"suggestions":[
+                  {"placePrediction":{"placeId":"ChIJ_rua","structuredFormat":{
+                     "mainText":{"text":"Avenida Litorânea"},"secondaryText":{"text":"Calhau, São Luís - MA, Brasil"}}}},
+                  {"placePrediction":{"placeId":"ChIJ_bairro","structuredFormat":{"mainText":{"text":"Cohama"}}}},
+                  {"queryPrediction":{"text":{"text":"Consulta livre"}}}]}
+                """;
+        UUID sessao = UUID.randomUUID();
+        assertThat(adapter.sugerirEnderecos(" litoranea ", sessao)).containsExactly(
+                new SugestaoEndereco("ChIJ_rua", "Avenida Litorânea", "Calhau, São Luís - MA, Brasil"),
+                new SugestaoEndereco("ChIJ_bairro", "Cohama", null));
+        assertThat(metodo).isEqualTo("POST");
+        assertThat(uri.toString()).isEqualTo("/v1/places:autocomplete");
+        assertThat(mascara).isEqualTo(GooglePlacesAdapter.ENDERECOS_MASK).doesNotContain("*", "types");
+        var body = json.readTree(corpo);
+        assertThat(body.path("input").asString()).isEqualTo("litoranea");
+        assertThat(body.path("sessionToken").asString()).isEqualTo(sessao.toString());
+        assertThat(body.path("includeQueryPredictions").asBoolean()).isFalse();
+        assertThat(body.has("includedPrimaryTypes")).isFalse();
+        assertThat(body.path("locationRestriction").path("rectangle").path("low").path("latitude").asDouble()).isBetween(-2.85, -2.70);
+        // No máximo 5 na tela, mesmo que o Google mande mais.
+        var muitas = new StringBuilder("{\"suggestions\":[");
+        for (int i = 0; i < 7; i++)
+            muitas.append(i == 0 ? "" : ",").append("{\"placePrediction\":{\"placeId\":\"ChIJ_").append(i)
+                    .append("\",\"structuredFormat\":{\"mainText\":{\"text\":\"Rua ").append(i).append("\"}}}}");
+        resposta = muitas.append("]}").toString();
+        assertThat(adapter.sugerirEnderecos("litoranea", sessao)).hasSize(5);
+        resposta = "{}";
+        assertThat(adapter.sugerirEnderecos("litoranea", sessao)).isEmpty();
+        resposta = "{\"suggestions\":[{\"placePrediction\":{\"placeId\":\"ChIJ_x\"}}]}";
+        assertThatThrownBy(() -> adapter.sugerirEnderecos("litoranea", sessao)).isInstanceOf(PlacesException.class);
+    }
+    @Test
+    void localDoEnderecoPedeSoLocationEFechaASessao() {
+        // Place Details Essentials só com location: serve para mover a câmera, nunca é guardado.
+        resposta = "{\"location\":{\"latitude\":-2.4931,\"longitude\":-44.2468}}";
+        UUID sessao = UUID.randomUUID();
+        assertThat(adapter.localizar("ChIJ_rua", sessao)).isEqualTo(new Coordenada(-2.4931, -44.2468));
+        assertThat(metodo).isEqualTo("GET");
+        assertThat(uri.getPath()).isEqualTo("/v1/places/ChIJ_rua");
+        assertThat(uri.getQuery()).contains("sessionToken=" + sessao);
+        assertThat(mascara).isEqualTo("location");
+        resposta = "{\"location\":{\"latitude\":\"x\"}}";
+        assertThatThrownBy(() -> adapter.localizar("ChIJ_rua", sessao)).isInstanceOf(PlacesException.class);
+        assertThatThrownBy(() -> adapter.localizar("id inválido", sessao)).isInstanceOf(com.jambuapp.api.comum.RegraNegocioException.class);
+    }
+    @Test
     void buscaSoDeIdsUsaNossoNomeENossoPontoSemGastarCota() {
         // T05: Text Search "IDs Only" (gratuita): só places.id, com o nome e o pin do Jambu, sem reservar a cota paga.
         resposta = "{\"places\":[{\"id\":\"ChIJ_um\"},{\"id\":\"ChIJ_dois\"}]}";
