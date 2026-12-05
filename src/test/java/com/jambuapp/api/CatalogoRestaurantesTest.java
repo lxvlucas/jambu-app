@@ -44,6 +44,7 @@ class CatalogoRestaurantesTest {
     @Autowired JsonMapper json;
     @Autowired AreaCatalogo area;
     @Autowired JambuApiApplicationTests.PlacesSimulado places;
+    @Autowired JambuApiApplicationTests.GeocodificadorSimulado geocodificador;
     @Autowired JambuApiApplicationTests.RelogioTeste clock;
     @LocalServerPort int porta;
     UUID autor;
@@ -51,6 +52,10 @@ class CatalogoRestaurantesTest {
     @BeforeEach void preparar() {
         places.falhar = false;
         places.chamadas.set(0);
+        geocodificador.falhar = false;
+        geocodificador.endereco = null;
+        geocodificador.ultimoPonto = null;
+        geocodificador.chamadas.set(0);
         clock.agora = Instant.parse("2026-10-22T15:00:00Z");
         String nome = "cat_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
         autor = auth.cadastrar(new CadastroRequest(nome, nome + "@example.test", "Pessoa de teste", SENHA)).id();
@@ -700,6 +705,53 @@ class CatalogoRestaurantesTest {
         assertThat(ok.statusCode()).isEqualTo(200);
         assertThat(ok.headers().firstValue("Cache-Control")).hasValue("no-store");
         assertThat(json.readTree(ok.body()).path("itens").isArray()).isTrue();
+    }
+
+    @Test void enderecoDoPontoVemDoGoogleSoParaExibir() {
+        geocodificador.endereco = "Av. Litorânea, 8 - Quintas do Calhau";
+        var r = service.enderecoDoPonto(autor, -2.4931, -44.2468);
+        assertThat(r.endereco()).isEqualTo("Av. Litorânea, 8 - Quintas do Calhau");
+        assertThat(r.estado()).isEqualTo("DISPONIVEL");
+        assertThat(r.atribuicao()).isEqualTo("Google Maps");
+        assertThat(geocodificador.ultimoPonto).containsExactly(-2.4931, -44.2468);
+        // Segunda consulta no mesmo segundo: espera (mesmo limite por pessoa da busca no Google).
+        var rapida = service.enderecoDoPonto(autor, -2.4931, -44.2468);
+        assertThat(rapida.estado()).isEqualTo("AGUARDE");
+        assertThat(rapida.endereco()).isNull();
+        assertThat(geocodificador.chamadas.get()).isEqualTo(1);
+        // Ponto sem rua nem bairro no Google: sem endereço, sem atribuição.
+        clock.agora = clock.agora.plusSeconds(2);
+        geocodificador.endereco = null;
+        var vazio = service.enderecoDoPonto(autor, -2.4931, -44.2468);
+        assertThat(vazio.estado()).isEqualTo("SEM_RESULTADOS");
+        assertThat(vazio.atribuicao()).isNull();
+    }
+
+    @Test void enderecoForaDaAreaNaoChamaOGoogleEFalhaNaoQuebraOFluxo() {
+        var fora = service.enderecoDoPonto(autor, -2.0, -44.0);
+        assertThat(fora.estado()).isEqualTo("FORA_DA_AREA");
+        assertThat(geocodificador.chamadas.get()).isZero();
+        geocodificador.falhar = true;
+        var falha = service.enderecoDoPonto(autor, -2.4931, -44.2468);
+        assertThat(falha.estado()).isEqualTo("INDISPONIVEL");
+        assertThat(falha.endereco()).isNull();
+    }
+
+    @Test void enderecoPorHttpExigeLoginECoordenadaValidaNoCorpo() throws Exception {
+        String token = token(autor);
+        String corpo = "{\"latitude\":-2.4931,\"longitude\":-44.2468}";
+        assertThat(http("POST", "/api/restaurantes/enderecos", null, corpo, null).statusCode()).isEqualTo(401);
+        var invalida = http("POST", "/api/restaurantes/enderecos", token, "{\"latitude\":-2.4931,\"longitude\":181}", null);
+        assertThat(invalida.statusCode()).isEqualTo(400);
+        assertThat(codigo(invalida)).isEqualTo("dados_invalidos");
+        geocodificador.endereco = "Av. Litorânea - Quintas do Calhau";
+        var ok = http("POST", "/api/restaurantes/enderecos", token, corpo, null);
+        assertThat(ok.statusCode()).isEqualTo(200);
+        assertThat(ok.headers().firstValue("Cache-Control")).hasValue("no-store");
+        var body = json.readTree(ok.body());
+        assertThat(body.path("endereco").asString()).isEqualTo("Av. Litorânea - Quintas do Calhau");
+        assertThat(body.path("estado").asString()).isEqualTo("DISPONIVEL");
+        assertThat(body.path("atribuicao").asString()).isEqualTo("Google Maps");
     }
 
     @Test void contratoHttpProtegeCadastroEAdministracao() throws Exception {

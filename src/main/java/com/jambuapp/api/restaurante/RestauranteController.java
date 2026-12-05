@@ -32,6 +32,12 @@ public class RestauranteController {
     public ResponseEntity<RestaurantesProximosResponse> proximos(@Valid @RequestBody RestaurantesProximosRequest request) {
         return semCache(restaurantes.proximos(request.latitude(), request.longitude()));
     }
+    /** Endereço curto do ponto confirmado no mapa, só para exibir (Google Maps). */
+    @PostMapping("/enderecos")
+    public ResponseEntity<EnderecoPontoResponse> endereco(@AuthenticationPrincipal UsuarioAutenticado principal,
+            @Valid @RequestBody EnderecoPontoRequest request) {
+        return semCache(restaurantes.enderecoDoPonto(principal.usuarioId(), request.latitude(), request.longitude()));
+    }
     @PostMapping("/selecoes")
     public ResponseEntity<RestauranteResponse> selecionar(@Valid @RequestBody SelecionarRestauranteRequest request) {
         return semCache(restaurantes.selecionar(request));

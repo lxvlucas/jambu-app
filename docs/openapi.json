@@ -408,6 +408,39 @@
         "required" : [ "foto", "id", "nome", "nota", "preco" ],
         "type" : "object"
       },
+      "EnderecoPontoRequest" : {
+        "properties" : {
+          "latitude" : {
+            "format" : "double",
+            "maximum" : 90,
+            "minimum" : -90,
+            "type" : "number"
+          },
+          "longitude" : {
+            "format" : "double",
+            "maximum" : 180,
+            "minimum" : -180,
+            "type" : "number"
+          }
+        },
+        "required" : [ "latitude", "longitude" ],
+        "type" : "object"
+      },
+      "EnderecoPontoResponse" : {
+        "properties" : {
+          "atribuicao" : {
+            "type" : [ "string", "null" ]
+          },
+          "endereco" : {
+            "type" : [ "string", "null" ]
+          },
+          "estado" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "atribuicao", "endereco", "estado" ],
+        "type" : "object"
+      },
       "ExplorarResponse" : {
         "properties" : {
           "emAlta" : {
@@ -3414,6 +3447,34 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/CadastroRestauranteResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "restaurante-controller" ]
+      }
+    },
+    "/api/restaurantes/enderecos" : {
+      "post" : {
+        "operationId" : "endereco",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EnderecoPontoRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EnderecoPontoResponse"
                 }
               }
             },
